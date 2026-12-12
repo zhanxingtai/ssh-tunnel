@@ -51,6 +51,8 @@
     --err-fg: #ff9b9b;
     --grid-line: rgba(255,255,255,.022);
     --glow: rgba(37,99,235,.30);
+    --sel-bg: rgba(63,131,248,.14);
+    --accent-line: rgba(63,131,248,.45);
   }
   html[data-theme="light"] {
     color-scheme: light;
@@ -96,9 +98,12 @@
     --err-fg: #b91c1c;
     --grid-line: rgba(30,58,95,.045);
     --glow: rgba(37,99,235,.14);
+    --sel-bg: rgba(37,99,235,.10);
+    --accent-line: rgba(37,99,235,.40);
   }
   * { box-sizing: border-box; }
-  html, body { height: 100%; }
+  /* 整页不滚动：滚动只在页签内部发生 */
+  html, body { height: 100%; overflow: hidden; }
   body {
     margin: 0;
     font: 14px/1.5 "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, -apple-system, sans-serif;
@@ -117,7 +122,7 @@
     pointer-events: none;
     z-index: 0;
   }
-  .app { position: relative; z-index: 1; min-height: 100%; display: flex; flex-direction: column; }
+  .app { position: relative; z-index: 1; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
 
   /* 顶栏 */
   .topbar {
@@ -169,30 +174,79 @@
   .tab.active { color: var(--heading); border-bottom-color: var(--accent); font-weight: 600; }
   .cfgpath { font-size: 12px; }
 
-  main { flex: 1; padding: 22px 24px 40px; max-width: 1180px; width: 100%; margin: 0 auto; }
-  .summary { font-size: 13px; margin-bottom: 14px; }
+  main { flex: 1; min-height: 0; padding: 16px 24px 20px; max-width: 1320px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; overflow: hidden; }
+  /* 每个页签占满剩下的高度，自己管滚动 */
+  #panel-tunnels, #panel-logs, #panel-settings { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  #panel-settings { overflow: auto; }
+  /* 统计挪到了顶栏的副行里 */
+  .summary { font-size: 12px; margin: 0; white-space: nowrap; }
+  .brand-subline .summary { color: var(--muted); }
+  .brand-subline .summary:not(:empty) { padding-left: 2px; }
 
-  /* 主机卡片 */
-  .host {
+  /* 隧道页：左侧是机器列表，右侧是隧道结果 */
+  .split {
+    display: grid;
+    grid-template-columns: 320px minmax(0, 1fr);
+    gap: 16px;
+    /* 高度由页签给，列表内部自己滚动 */
+    flex: 1; min-height: 0;
+  }
+  .pane {
     background: linear-gradient(180deg, var(--card-top), var(--card-bottom));
     border: 1px solid var(--line);
     border-radius: 14px;
-    margin-bottom: 14px;
-    overflow: hidden;
     box-shadow: var(--card-shadow);
+    overflow: hidden;
+    display: flex; flex-direction: column;
+    min-height: 0; min-width: 0;
   }
-  .host-head { display: flex; align-items: center; gap: 14px; padding: 16px 18px; cursor: pointer; }
-  .host-head:hover { background: var(--head-hover); }
-  .caret { width: 12px; color: var(--muted2); transition: transform .18s; display: inline-block; }
-  .caret.open { transform: rotate(90deg); }
-  .avatar { width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(135deg, #3f83f8, #2563eb); box-shadow: 0 0 0 4px rgba(63,131,248,.12); flex: none; }
-  .host-meta { min-width: 0; }
-  .host-name { font-size: 16px; font-weight: 600; color: var(--fg2); }
-  .host-addr { font-size: 13px; color: var(--muted); }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pane-head {
+    display: flex; align-items: center; gap: 10px; flex: none;
+    padding: 11px 12px; border-bottom: 1px solid var(--line); background: var(--subpanel);
+  }
+  .pane-head .icon-btn { width: 26px; height: 26px; }
+  .pane-head .icon-btn .icon { width: 15px; height: 15px; }
+  .pane-title { font-size: 13px; font-weight: 600; color: var(--heading); }
+  .pane-count { font-size: 12px; color: var(--muted); }
+  .search { flex: none; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  .search input { font-size: 13px; padding: 6px 10px; }
+
+  /* 主机列表 */
+  .host-list { list-style: none; margin: 0; padding: 8px; overflow: auto; flex: 1; min-height: 0; }
+  .host-item {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 9px 10px; border-radius: 10px; cursor: pointer;
+    border: 1px solid transparent; margin-bottom: 4px;
+  }
+  .host-item:hover { background: var(--row-hover); }
+  .host-item.selected { background: var(--sel-bg); border-color: var(--accent-line); }
+  .host-item .dot { margin-top: 6px; }
+  .hi-main { min-width: 0; flex: 1; }
+  .hi-name { font-size: 14px; font-weight: 600; color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .host-item.selected .hi-name { color: var(--heading); }
+  .hi-addr { font-size: 12px; color: var(--muted); font-family: ui-monospace, Consolas, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hi-chips { display: flex; flex-wrap: nowrap; gap: 4px; margin-top: 6px; overflow: hidden; }
   .chip { background: var(--chip); color: var(--chip-fg); border: 1px solid var(--chip-line); border-radius: 999px; padding: 3px 10px; font-size: 12px; white-space: nowrap; }
   .chip.off { color: var(--muted2); border-color: var(--line); background: rgba(127,147,184,.08); }
-  .host-state { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+  /* 列表里的类型徽标：字母方块加数量，一行放得下 */
+  .chip.badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 6px 2px 3px; font-size: 11px; border-radius: 6px; }
+  .chip.badge .code {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 15px; height: 15px; border-radius: 4px;
+    background: var(--sel-bg); color: var(--chip-fg);
+    font-weight: 700; font-size: 10px; line-height: 1;
+  }
+  .chip.badge .n { color: var(--muted); font-family: ui-monospace, Consolas, monospace; }
+  .hi-count { font-size: 12px; color: var(--muted); margin-top: 5px; white-space: nowrap; }
+  .host-list .none { padding: 10px 12px; }
+
+  /* 选中主机的头部 */
+  .detail-head { flex: none; display: flex; align-items: center; gap: 14px; padding: 13px 18px; border-bottom: 1px solid var(--line); }
+  .detail-head:hover { background: var(--head-hover); }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg, #3f83f8, #2563eb); box-shadow: 0 0 0 4px rgba(63,131,248,.12); flex: none; }
+  .dh-meta { min-width: 0; }
+  .dh-title { font-size: 16px; font-weight: 600; color: var(--heading); }
+  .dh-sub { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; display: inline-block; }
   .dot.connected { background: var(--ok); box-shadow: 0 0 8px rgba(34,197,94,.7); }
   .dot.connecting, .dot.reconnecting { background: var(--warn); box-shadow: 0 0 8px rgba(245,158,11,.6); }
@@ -203,29 +257,80 @@
   .actions .icon-btn { width: 28px; height: 28px; }
   .actions .icon-btn .icon { width: 15px; height: 15px; }
 
-  /* 隧道列表 */
-  .tunnels { border-top: 1px solid var(--line); padding: 10px 14px 14px; background: var(--subpanel); }
-  .tunnel {
-    display: flex; align-items: center; gap: 12px;
-    padding: 9px 12px; border-radius: 10px;
-    background: var(--row); margin-top: 6px;
+  /* 隧道表格 */
+  .table-wrap { overflow: auto; flex: 1; min-height: 0; }
+  /* 固定布局：列宽按表格算，映射列拿到剩下的宽度，超长的映射自己省略 */
+  table.tt { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+  table.tt th {
+    position: sticky; top: 0; z-index: 1;
+    text-align: left; font-size: 12px; font-weight: 500; color: var(--muted);
+    padding: 9px 12px; background: var(--subpanel); border-bottom: 1px solid var(--line); white-space: nowrap;
   }
-  .tunnel:hover { background: var(--row-hover); }
-  .tunnel .name { font-weight: 600; color: var(--fg2); min-width: 92px; }
-  .tunnel .map { color: var(--muted); font-size: 13px; font-family: ui-monospace, Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tunnel .type { font-size: 12px; color: var(--muted2); border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; white-space: nowrap; }
-  .tunnel .auto { font-size: 12px; color: var(--muted2); display: flex; align-items: center; gap: 5px; white-space: nowrap; }
-  .tunnel .auto input { accent-color: var(--accent); }
-  .empty-tunnel { color: var(--muted2); padding: 10px 12px; font-size: 13px; }
+  table.tt td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  table.tt tbody tr:hover td { background: var(--row-hover); }
+  .c-state { width: 96px; }
+  .c-name { width: 160px; }
+  .c-type { width: 96px; }
+  .c-auto { width: 44px; text-align: center; }
+  .c-act { width: 118px; }
+  /* 英文的状态名更长，状态列要宽一点 */
+  html[lang="en-US"] .c-state { width: 124px; }
+  th.c-auto, td.c-auto { text-align: center; }
+  td.c-map { padding-left: 10px; padding-right: 10px; }
+  td.c-act .actions { justify-content: flex-end; flex-wrap: nowrap; gap: 4px; }
+  .st { display: flex; align-items: center; gap: 7px; font-size: 13px; white-space: nowrap; }
+  .st .txt { overflow: hidden; text-overflow: ellipsis; }
+  .st.connected { color: var(--ok-fg); }
+  .st.error { color: var(--err-fg); }
+  .st.connecting, .st.reconnecting { color: var(--warn); }
+  .tname { display: block; font-weight: 600; color: var(--fg2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tinfo { font-size: 12px; color: var(--muted); margin-top: 3px; max-width: 460px; line-height: 1.45; }
+  .tinfo.bad { color: var(--err-fg); }
+  .ttype { display: inline-block; max-width: 100%; font-size: 12px; color: var(--muted2); border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+  .tmap { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12.5px; font-family: ui-monospace, Consolas, monospace; }
+  .tmap b { color: var(--fg2); font-weight: 600; }
+  .tmap .arrow { color: var(--accent); padding: 0 3px; }
+  .auto { font-size: 12px; color: var(--muted2); display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .auto input { accent-color: var(--accent); }
   .none { color: var(--muted2); font-size: 13px; padding: 6px 0; }
+  /* 一台主机都没有时，提示居中 */
+  #empty { margin: auto; text-align: center; }
+
+  /* 空状态 */
+  .empty-state {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 10px; height: 100%; min-height: 240px; padding: 24px; text-align: center; color: var(--muted2);
+  }
+  .empty-state .big { font-size: 15px; color: var(--fg2); }
+  .empty-state .muted { color: var(--muted2); font-size: 13px; }
+  .empty-state svg { width: 40px; height: 40px; fill: none; stroke: var(--dot-off); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* 窗口窄的时候左栏收窄，下限是默认窗口的宽度 */
+  .split.hidden { display: none; }
+  @media (max-width: 1240px) {
+    .split { grid-template-columns: 268px minmax(0, 1fr); }
+    .c-state { width: 88px; }
+    .c-name { width: 108px; }
+    .c-type { width: 92px; }
+    .c-auto { width: 40px; }
+    .c-act { width: 116px; }
+    html[lang="en-US"] .c-state { width: 112px; }
+    .tmap { font-size: 12px; }
+  }
+  @media (max-width: 980px) {
+    /* 窄窗口上下堆叠：整块自己滚动 */
+    .split { grid-template-columns: 1fr; overflow: auto; }
+    .host-list { max-height: 240px; }
+    .table-wrap { max-height: 50vh; }
+  }
 
   /* 日志 */
-  .log-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .log-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; flex: none; }
   #logs {
     margin: 0; padding: 16px 18px;
     background: var(--log-bg); border: 1px solid var(--line); border-radius: 14px;
     color: var(--log-fg); font-family: ui-monospace, Consolas, monospace; font-size: 12px; line-height: 1.65;
-    height: calc(100vh - 220px); min-height: 260px; overflow: auto; white-space: pre-wrap; word-break: break-all;
+    flex: 1; min-height: 0; overflow: auto; white-space: pre-wrap; word-break: break-all;
   }
 
   .muted { color: var(--muted); }
@@ -277,7 +382,7 @@
   .dlg-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 22px; border-top: 1px solid var(--line); }
   .err { color: var(--err-fg); min-height: 18px; font-size: 13px; margin-top: 12px; }
   .ok { color: var(--ok-fg); min-height: 18px; font-size: 13px; margin-top: 12px; }
-  .hidden { display: none; }
+  .hidden { display: none !important; }
 
   /* 设置 */
   .settings { max-width: 720px; }
@@ -308,6 +413,7 @@
           <span class="brand-sub" data-i18n="ui.brand_sub">Tunnel Manager</span>
           <span class="chip version-tag" id="versiontag" hidden></span>
           <a class="chip version-tag" id="officialsite" href="https://zhihuizhanxing.com/" target="_blank" rel="noopener noreferrer" data-i18n="ui.official_site" onclick="return openWebsite(event)">官网</a>
+          <span class="summary muted" id="summary"></span>
         </div>
       </div>
     </div>
@@ -315,7 +421,6 @@
     <button class="ghost icon-btn" onclick="startAll()" data-i18n-title="ui.start_all"><span data-icon="play"></span></button>
     <button class="ghost danger icon-btn" onclick="stopAll()" data-i18n-title="ui.stop_all"><span data-icon="stop"></span></button>
     <button class="ghost icon-btn" onclick="reload()" data-i18n-title="ui.reload"><span data-icon="reload"></span></button>
-    <button class="primary icon-btn" onclick="openHostForm()" data-i18n-title="ui.new_host"><span data-icon="plus"></span></button>
   </header>
 
   <nav class="tabs">
@@ -328,9 +433,25 @@
 
   <main>
     <section id="panel-tunnels">
-      <div class="summary muted" id="summary"></div>
-      <div id="hosts"></div>
-      <p class="none hidden" id="empty" data-i18n="ui.empty_hosts">还没有主机，点右上角“新建主机”添加一台服务器。</p>
+      <div class="split" id="split">
+        <aside class="pane">
+          <div class="pane-head">
+            <span class="pane-title" data-i18n="ui.hosts_title">主机</span>
+            <span class="pane-count" id="hostcount"></span>
+            <div class="spacer"></div>
+            <button class="ghost icon-btn" onclick="openHostForm()" data-i18n-title="ui.new_host"><span data-icon="plus"></span></button>
+          </div>
+          <div class="search">
+            <input id="hostfilter" spellcheck="false" data-i18n-placeholder="ui.placeholder_host_filter" placeholder="按名称 / 地址过滤主机…">
+          </div>
+          <ul class="host-list" id="hosts"></ul>
+        </aside>
+        <section class="pane">
+          <div class="detail-head" id="detailhead"></div>
+          <div class="table-wrap" id="detailbody"></div>
+        </section>
+      </div>
+      <p class="none hidden" id="empty" data-i18n="ui.empty_hosts">还没有主机，点左侧“新建主机”添加一台服务器。</p>
     </section>
 
     <section id="panel-settings" class="hidden">
@@ -511,9 +632,14 @@
 <script>
 let hosts = [], tunnels = [], statuses = [];
 let activeTab = 'tunnels';
-const expanded = new Set();
+/* selectedHostId is the host whose tunnels the right pane shows. */
+let selectedHostId = '';
+/* hostFilter narrows the list of hosts down to the ones that match it. */
+let hostFilter = '';
 let theme = 'auto';
 const darkScheme = window.matchMedia('(prefers-color-scheme: dark)');
+/* selectedStore keeps the chosen host between two openings of the page. */
+const selectedStore = 'ssh-tunnel-selected-host';
 
 /* token authorizes the requests of the interface. The program puts it in the
    address of the page; it is kept for the rest of the session. */
@@ -525,6 +651,9 @@ const token = (() => {
   }
   try { return sessionStorage.getItem('ssh-tunnel-token') || ''; } catch (e) { return ''; }
 })();
+
+/* The host chosen on the left is kept between two openings of the page. */
+try { selectedHostId = localStorage.getItem(selectedStore) || ''; } catch (e) { selectedHostId = ''; }
 
 /* normalizeTheme maps a value onto the themes the program supports. */
 function normalizeTheme(value) {
@@ -591,6 +720,24 @@ const typeLabel = type => ({
   remote: t('ui.type_remote'),
   socks5: t('ui.type_socks5'),
   http: t('ui.type_http')
+}[type] || type);
+
+/* typeBadge is the short text of a type, used where the whole name does
+   not fit: the list of the hosts shows one badge per type. */
+const typeBadge = type => ({
+  local: t('ui.type_badge_local'),
+  remote: t('ui.type_badge_remote'),
+  socks5: t('ui.type_badge_socks5'),
+  http: t('ui.type_badge_http')
+}[type] || type);
+
+/* typeShort is the name of a type in the table: the column is narrow, so
+   the proxy types keep their name without the word “proxy”. */
+const typeShort = type => ({
+  local: t('ui.type_short_local'),
+  remote: t('ui.type_short_remote'),
+  socks5: t('ui.type_short_socks5'),
+  http: t('ui.type_short_http')
 }[type] || type);
 
 const stateLabel = state => ({
@@ -669,111 +816,226 @@ async function refresh() {
   if (activeTab === 'logs') loadLogs();
 }
 
+/* isRunning tells whether a tunnel is up or on its way to it. */
+function isRunning(state) {
+  return state === 'connected' || state === 'connecting' || state === 'reconnecting';
+}
+
+/* hostStateOf gathers the state of the tunnels of a host: an error wins,
+   then a running tunnel, then nothing at all. */
+function hostStateOf(hostId) {
+  const list = tunnelsOf(hostId);
+  const errored = list.filter(x => statusOf(x.id).state === 'error').length;
+  const running = list.filter(x => isRunning(statusOf(x.id).state)).length;
+  if (errored) return { state: 'error', label: `${errored} ${t('ui.host_errors')}` };
+  if (running) return { state: 'connected', label: `${running} / ${list.length} ${t('ui.host_running')}` };
+  if (list.length) return { state: 'stopped', label: `0 / ${list.length} ${t('ui.host_zero_running')}` };
+  return { state: 'stopped', label: t('ui.host_no_tunnel') };
+}
+
+/* ensureSelection keeps a host selected: the one the user chose, or the
+   first one of the list when it is gone. */
+function ensureSelection() {
+  if (selectedHostId && hosts.some(host => host.id === selectedHostId)) return;
+  selectedHostId = hosts.length ? hosts[0].id : '';
+}
+
+/* render draws the summary, the list of hosts and the tunnels of the
+   selected one. The view keeps its state across the refresh every two
+   seconds: the chosen host, the scroll positions and the focused box
+   stay where they are. */
 function render() {
-  const box = document.getElementById('hosts');
-  box.innerHTML = '';
-  document.getElementById('empty').classList.toggle('hidden', hosts.length > 0);
-  for (const host of hosts) {
-    box.appendChild(hostCard(host));
+  const list = document.getElementById('hosts');
+  const wrap = document.getElementById('detailbody');
+  const listScroll = list.scrollTop;
+  const wrapScroll = wrap.scrollTop;
+  const active = document.activeElement;
+  const focused = active && active.dataset ? active.dataset.auto || '' : '';
+
+  ensureSelection();
+  renderSummary();
+  renderHostList();
+  renderDetail();
+
+  list.scrollTop = listScroll;
+  wrap.scrollTop = wrapScroll;
+  if (focused) {
+    const box = document.querySelector('[data-auto="' + focused + '"]');
+    if (box) box.focus();
   }
-  const running = tunnels.filter(tunnel => {
-    const s = statusOf(tunnel.id).state;
-    return s === 'connected' || s === 'connecting' || s === 'reconnecting';
-  }).length;
+}
+
+/* renderSummary writes the counts of the page. */
+function renderSummary() {
+  const running = tunnels.filter(tunnel => isRunning(statusOf(tunnel.id).state)).length;
   document.getElementById('summary').textContent =
     `${hosts.length} ${count(hosts.length, 'ui.summary_hosts_one', 'ui.summary_hosts')} · ` +
     `${tunnels.length} ${count(tunnels.length, 'ui.summary_tunnels_one', 'ui.summary_tunnels')} · ` +
     `${running} ${t('ui.summary_running')}`;
 }
 
-function hostCard(host) {
-  const list = tunnelsOf(host.id);
-  const states = list.map(tunnel => statusOf(tunnel.id));
-  const running = states.filter(x => x.state === 'connected' || x.state === 'connecting' || x.state === 'reconnecting').length;
-  const errored = states.filter(x => x.state === 'error').length;
-  let state = 'stopped', label = t('ui.host_not_connected');
-  if (errored) { state = 'error'; label = `${errored} ${t('ui.host_errors')}`; }
-  else if (running) { state = 'connected'; label = `${running} / ${list.length} ${t('ui.host_running')}`; }
-  else if (list.length) { label = `0 / ${list.length} ${t('ui.host_zero_running')}`; }
+/* renderHostList draws the list of hosts on the left. */
+function renderHostList() {
+  const box = document.getElementById('hosts');
+  const filter = hostFilter.trim().toLowerCase();
+  const list = hosts.filter(host => !filter ||
+    (host.name + ' ' + host.user + '@' + host.host + ':' + host.port).toLowerCase().includes(filter));
 
-  const open = expanded.has(host.id);
+  document.getElementById('hostcount').textContent = `(${hosts.length})`;
+  document.getElementById('empty').classList.toggle('hidden', hosts.length > 0);
+  document.getElementById('split').classList.toggle('hidden', hosts.length === 0);
+  box.innerHTML = '';
+  for (const host of list) {
+    box.appendChild(hostListItem(host));
+  }
+  if (!list.length && hosts.length) {
+    const none = document.createElement('li');
+    none.className = 'none';
+    none.textContent = t('ui.host_filter_empty');
+    box.appendChild(none);
+  }
+}
 
-  const card = document.createElement('div');
-  card.className = 'host';
-
-  const head = document.createElement('div');
-  head.className = 'host-head';
-  head.onclick = () => { open ? expanded.delete(host.id) : expanded.add(host.id); render(); };
-  head.innerHTML = `
-    <span class="caret ${open ? 'open' : ''}">▶</span>
-    <span class="avatar"></span>
-    <div class="host-meta">
-      <div class="host-name">${esc(host.name || host.host)}</div>
-      <div class="host-addr">${esc(host.user)}@${esc(host.host)}:${host.port} · ${esc(authLabel(host.authType))}</div>
+/* hostListItem draws one host of the list. */
+function hostListItem(host) {
+  const state = hostStateOf(host.id);
+  const item = document.createElement('li');
+  item.className = 'host-item' + (host.id === selectedHostId ? ' selected' : '');
+  item.innerHTML = `
+    <span class="dot ${state.state}"></span>
+    <div class="hi-main">
+      <div class="hi-name">${esc(host.name || host.host)}</div>
+      <div class="hi-addr">${esc(host.user)}@${esc(host.host)}:${host.port}</div>
+      <div class="hi-chips">${chipsOf(host)}</div>
     </div>
-    <div class="chips">${chipsOf(host)}</div>
-    <div class="spacer"></div>
-    <div class="host-state"><span class="dot ${state}"></span><span>${esc(label)}</span></div>
-    <div class="actions">
-      ${iconButton('plus', t('ui.new_tunnel'), `event.stopPropagation();openTunnelForm('${esc(host.id)}')`)}
-      ${iconButton('edit', t('ui.edit'), `event.stopPropagation();openHostForm('${esc(host.id)}')`)}
-      ${iconButton('plug', t('ui.verify'), `event.stopPropagation();verifyHostById('${esc(host.id)}')`)}
-      ${iconButton('trash', t('ui.delete'), `event.stopPropagation();delHost('${esc(host.id)}','${esc(host.name || host.host)}')`, 'danger')}
-    </div>`;
-  card.appendChild(head);
+    <div class="hi-count">${esc(state.label)}</div>`;
+  item.onclick = () => selectHost(host.id);
+  return item;
+}
 
-  const body = document.createElement('div');
-  body.className = 'tunnels' + (open ? '' : ' hidden');
+/* selectHost shows the tunnels of a host on the right. */
+function selectHost(id) {
+  selectedHostId = id;
+  try { localStorage.setItem(selectedStore, id); } catch (e) { /* private mode */ }
+  document.getElementById('detailbody').scrollTop = 0;
+  render();
+}
+
+/* renderDetail draws the tunnels of the selected host on the right. */
+function renderDetail() {
+  const head = document.getElementById('detailhead');
+  const body = document.getElementById('detailbody');
+  const host = hosts.find(x => x.id === selectedHostId);
+  if (!host) {
+    head.innerHTML = '';
+    body.innerHTML = `<div class="empty-state"><div class="big">${esc(t('ui.pick_host_hint'))}</div></div>`;
+    return;
+  }
+
+  const state = hostStateOf(host.id);
+  const list = tunnelsOf(host.id);
+  head.innerHTML = `
+    <span class="avatar"></span>
+    <div class="dh-meta">
+      <div class="dh-title">${esc(host.name || host.host)}</div>
+      <div class="dh-sub">
+        <span>${esc(host.user)}@${esc(host.host)}:${host.port} · ${esc(authLabel(host.authType))}</span>
+        <span class="dot ${state.state}"></span>
+        <span>${esc(state.label)}</span>
+      </div>
+    </div>
+    <div class="spacer"></div>
+    <div class="actions">
+      ${iconButton('plus', t('ui.new_tunnel'), `openTunnelForm('${esc(host.id)}')`)}
+      ${iconButton('edit', t('ui.edit'), `openHostForm('${esc(host.id)}')`)}
+      ${iconButton('plug', t('ui.verify'), `verifyHostById('${esc(host.id)}')`)}
+      ${iconButton('trash', t('ui.delete'), `delHost('${esc(host.id)}')`, 'danger')}
+    </div>`;
+
   if (!list.length) {
-    body.innerHTML = `<div class="empty-tunnel">${esc(t('ui.no_tunnels'))}</div>`;
+    body.innerHTML = `<div class="empty-state">
+      <div class="big">${esc(t('ui.host_no_tunnels'))}</div>
+      <div class="muted">${esc(t('ui.host_no_tunnels_hint'))}</div>
+      <button class="primary" onclick="openTunnelForm('${esc(host.id)}')">${esc(t('ui.new_tunnel'))}</button>
+    </div>`;
+    return;
   }
-  for (const tunnel of list) {
-    body.appendChild(tunnelRow(tunnel));
-  }
-  card.appendChild(body);
-  return card;
+
+  const rows = list.map(tunnelTableRow).join('');
+  body.innerHTML = `<table class="tt">
+    <thead><tr>
+      <th class="c-state">${esc(t('ui.col_state'))}</th>
+      <th class="c-name">${esc(t('ui.col_name'))}</th>
+      <th class="c-type">${esc(t('ui.col_type'))}</th>
+      <th class="c-map">${esc(t('ui.col_mapping'))}</th>
+      <th class="c-auto">${esc(t('ui.col_auto_short'))}</th>
+      <th class="c-act">${esc(t('ui.col_actions'))}</th>
+    </tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
 }
 
 function chipsOf(host) {
   const counts = host.counts || {};
   const chips = [];
   for (const type of ['local', 'remote', 'socks5', 'http']) {
-    const count = counts[type] || 0;
-    if (!count) continue;
-    chips.push(`<span class="chip">${esc(typeLabel(type))} ${count}</span>`);
+    const n = counts[type] || 0;
+    if (!n) continue;
+    // The badge holds a short text instead of the whole name, so that the
+    // types of a host fit on one line. The tip says what the letter stands
+    // for and how many tunnels of that type there are.
+    const tip = `${typeLabel(type)} · ${n} ${count(n, 'ui.summary_tunnels_one', 'ui.summary_tunnels')}`;
+    chips.push(`<span class="chip badge" title="${esc(tip)}"><span class="code">${esc(typeBadge(type))}</span><span class="n">${n}</span></span>`);
   }
-  for (const [type, count] of Object.entries(counts)) {
-    if (['local', 'remote', 'socks5', 'http'].includes(type) || !count) continue;
-    chips.push(`<span class="chip">${esc(type)} ${count}</span>`);
+  for (const [type, n] of Object.entries(counts)) {
+    if (['local', 'remote', 'socks5', 'http'].includes(type) || !n) continue;
+    chips.push(`<span class="chip" title="${esc(type)}">${esc(type)} ${n}</span>`);
   }
   if (!chips.length) chips.push(`<span class="chip off">${esc(t('ui.no_forward'))}</span>`);
   return chips.join('');
 }
 
-function tunnelRow(tunnel) {
+/* tunnelTableRow draws one tunnel of the table. */
+function tunnelTableRow(tunnel) {
   const s = statusOf(tunnel.id);
-  const mapping = tunnel.mapping || '';
-  const running = s.state === 'connected' || s.state === 'connecting' || s.state === 'reconnecting';
+  const running = isRunning(s.state);
   const detail = [
     stateLabel(s.state),
     s.detail,
     s.uptime ? `${t('ui.online')} ${s.uptime} · ${t('ui.reconnects')} ${s.reconnects}` : ''
   ].filter(Boolean).join(' · ');
-  const row = document.createElement('div');
-  row.className = 'tunnel';
-  row.innerHTML = `
-    <span class="dot ${esc(s.state)}" title="${esc(detail)}"></span>
-    <span class="name">${esc(tunnel.name || tunnel.listen || typeLabel(tunnel.type))}</span>
-    <span class="type">${esc(typeLabel(tunnel.type))}</span>
-    <span class="map">${esc(mapping)}</span>
-    <div class="spacer"></div>
-    <label class="auto"><input type="checkbox" ${tunnel.autoStart ? 'checked' : ''} onchange="setAutoStart('${esc(tunnel.id)}', this.checked)">${esc(t('ui.autostart'))}</label>
-    <div class="actions">
+  // The reason of a failure is written under the name: the state column is
+  // too narrow for a sentence and a tooltip is easy to miss. While the
+  // tunnel retries, the reason stays visible next to the countdown.
+  const lines = [];
+  if (s.state === 'reconnecting' && s.detail) lines.push({ text: s.detail, bad: false });
+  if ((s.state === 'error' || s.state === 'reconnecting') && s.lastError) {
+    lines.push({ text: s.lastError, bad: true });
+  }
+  const info = lines
+    .map(l => `<div class="tinfo${l.bad ? ' bad' : ''}">${esc(l.text)}</div>`)
+    .join('');
+  const name = tunnel.name || tunnel.listen || typeLabel(tunnel.type);
+  // The mapping is written as "source -> listen"; the two sides are shown
+  // apart so that the eye finds the direction of the tunnel.
+  const mapping = tunnel.mapping || '';
+  const parts = mapping.split(' -> ');
+  const map = parts.length > 1
+    ? `<b>${esc(parts[0])}</b><span class="arrow">→</span><b>${esc(parts[1])}</b>`
+    : `<b>${esc(mapping)}</b>`;
+  const autoTitle = `${name} · ${t('ui.autostart')}`;
+  return `<tr>
+    <td><span class="st ${esc(s.state)}" title="${esc(detail)}"><span class="dot ${esc(s.state)}"></span><span class="txt">${esc(stateLabel(s.state))}</span></span></td>
+    <td><span class="tname" title="${esc(name)}">${esc(name)}</span>${info}</td>
+    <td><span class="ttype" title="${esc(typeLabel(tunnel.type))}">${esc(typeShort(tunnel.type))}</span></td>
+    <td class="c-map" title="${esc(mapping)}"><span class="tmap">${map}</span></td>
+    <td class="c-auto"><label class="auto"><input type="checkbox" data-auto="${esc(tunnel.id)}" title="${esc(autoTitle)}" aria-label="${esc(autoTitle)}" ${tunnel.autoStart ? 'checked' : ''} onchange="setAutoStart('${esc(tunnel.id)}', this.checked)"></label></td>
+    <td class="c-act"><div class="actions">
       ${iconButton(running ? 'stop' : 'play', t(running ? 'ui.stop' : 'ui.start'), `toggleTunnel('${esc(tunnel.id)}','${esc(s.state)}')`)}
       ${iconButton('edit', t('ui.edit'), `openTunnelForm(null,'${esc(tunnel.id)}')`)}
       ${iconButton('trash', t('ui.delete'), `delTunnel('${esc(tunnel.id)}')`, 'danger')}
-    </div>`;
-  return row;
+    </div></td>
+  </tr>`;
 }
 
 function authLabel(type) {
@@ -805,7 +1067,9 @@ async function setAutoStart(id, checked) {
   refresh();
 }
 
-async function delHost(id, name) {
+async function delHost(id) {
+  const host = hosts.find(x => x.id === id);
+  const name = host ? (host.name || host.host) : id;
   if (!confirm(t('ui.delete_host_confirm') + name + t('ui.delete_host_confirm_end'))) return;
   try { await api('hosts/' + encodeURIComponent(id), { method: 'DELETE' }); } catch (e) { alert(e.message); }
   refresh();
@@ -1307,6 +1571,30 @@ async function loadLogs() {
     if (atBottom) el.scrollTop = el.scrollHeight;
   } catch (e) { /* 后端暂时不可用时保留旧内容 */ }
 }
+
+/* ---------- 隧道页 ---------- */
+
+/* The filter of the list of hosts narrows it down while it is typed. */
+document.getElementById('hostfilter').addEventListener('input', event => {
+  hostFilter = event.target.value;
+  renderHostList();
+});
+
+/* The up and down keys walk through the list of hosts. The keys of the
+   boxes of a form are left alone. */
+document.addEventListener('keydown', event => {
+  if (activeTab !== 'tunnels') return;
+  const tag = event.target && event.target.tagName ? event.target.tagName.toUpperCase() : '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+  if (!hosts.length) return;
+  const index = hosts.findIndex(host => host.id === selectedHostId);
+  const next = event.key === 'ArrowDown'
+    ? Math.min(index + 1, hosts.length - 1)
+    : Math.max(index - 1, 0);
+  selectHost(hosts[next].id);
+  event.preventDefault();
+});
 
 api('info').then(i => {
   document.getElementById('cfgpath').textContent = i.configPath || '';
