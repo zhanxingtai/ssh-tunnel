@@ -18,6 +18,7 @@ import (
 	"golang.org/x/crypto/ssh/knownhosts"
 
 	"ssh-tunnel/internal/config"
+	"ssh-tunnel/internal/failcause"
 	"ssh-tunnel/internal/i18n"
 )
 
@@ -196,7 +197,7 @@ func authMethods(a config.Auth, agentSocket string) ([]ssh.AuthMethod, error) {
 	switch a.Type {
 	case config.AuthPassword:
 		if a.Password == "" {
-			return nil, i18n.E("err.ssh_password_required")
+			return nil, &failcause.ConfigError{Message: i18n.T("err.ssh_password_required")}
 		}
 		return []ssh.AuthMethod{ssh.Password(a.Password)}, nil
 	case config.AuthKey:
@@ -204,12 +205,15 @@ func authMethods(a config.Auth, agentSocket string) ([]ssh.AuthMethod, error) {
 		label := i18n.T("field.private_key_text")
 		if len(data) == 0 {
 			if a.KeyPath == "" {
-				return nil, i18n.E("err.ssh_key_required")
+				return nil, &failcause.ConfigError{Message: i18n.T("err.ssh_key_required")}
 			}
 			var err error
 			data, err = os.ReadFile(a.KeyPath)
 			if err != nil {
-				return nil, i18n.E("err.read_key", a.KeyPath, err)
+				return nil, &failcause.KeyError{
+					Message: i18n.F("err.read_key", a.KeyPath, err),
+					Cause:   err,
+				}
 			}
 			label = a.KeyPath
 		}
@@ -221,7 +225,10 @@ func authMethods(a config.Auth, agentSocket string) ([]ssh.AuthMethod, error) {
 			signer, err = ssh.ParsePrivateKey(data)
 		}
 		if err != nil {
-			return nil, i18n.E("err.parse_key", label, err)
+			return nil, &failcause.KeyError{
+				Message: i18n.F("err.parse_key", label, err),
+				Cause:   err,
+			}
 		}
 		return []ssh.AuthMethod{ssh.PublicKeys(signer)}, nil
 	case config.AuthAgent:
@@ -230,15 +237,20 @@ func authMethods(a config.Auth, agentSocket string) ([]ssh.AuthMethod, error) {
 			socket = os.Getenv("SSH_AUTH_SOCK")
 		}
 		if socket == "" {
-			return nil, i18n.E("err.no_agent")
+			return nil, &failcause.ConfigError{Message: i18n.T("err.no_agent")}
 		}
 		conn, err := net.Dial("unix", socket)
 		if err != nil {
-			return nil, i18n.E("err.connect_agent", socket, err)
+			return nil, &failcause.ConfigError{
+				Message: i18n.F("err.connect_agent", socket, err),
+				Cause:   err,
+			}
 		}
 		return []ssh.AuthMethod{ssh.PublicKeysCallback(agent.NewClient(conn).Signers)}, nil
 	default:
-		return nil, i18n.E("err.unknown_auth_type", a.Type)
+		return nil, &failcause.ConfigError{
+			Message: i18n.F("err.unknown_auth_type", a.Type),
+		}
 	}
 }
 
@@ -260,11 +272,17 @@ func hostKeyCallback(h config.Host, knownHostsPath string) (ssh.HostKeyCallback,
 		if os.IsNotExist(err) {
 			return tofuCallback(path), nil
 		}
-		return nil, i18n.E("err.read_known_hosts", path, err)
+		return nil, &failcause.ConfigError{
+			Message: i18n.F("err.read_known_hosts", path, err),
+			Cause:   err,
+		}
 	}
 	cb, err := knownhosts.New(path)
 	if err != nil {
-		return nil, i18n.E("err.parse_known_hosts", path, err)
+		return nil, &failcause.ConfigError{
+			Message: i18n.F("err.parse_known_hosts", path, err),
+			Cause:   err,
+		}
 	}
 	// Unknown hosts are accepted once and recorded; a host whose key changed
 	// is always rejected.

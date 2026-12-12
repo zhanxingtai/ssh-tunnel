@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"ssh-tunnel/internal/config"
+	"ssh-tunnel/internal/failcause"
+	"ssh-tunnel/internal/i18n"
 	"ssh-tunnel/internal/logging"
 	"ssh-tunnel/internal/sshclient"
 )
@@ -24,6 +26,22 @@ type fakeClient struct {
 
 func newFakeClient() *fakeClient {
 	return &fakeClient{done: make(chan struct{})}
+}
+
+// dyingClient is a SSH client whose connection breaks after a while.
+type dyingClient struct {
+	fakeClient
+	after time.Duration
+}
+
+func newDyingClient(after time.Duration) *dyingClient {
+	c := &dyingClient{after: after}
+	c.done = make(chan struct{})
+	go func() {
+		time.Sleep(after)
+		c.Close()
+	}()
+	return c
 }
 
 func (c *fakeClient) Dial(ctx context.Context, network, addr string) (net.Conn, error) {
@@ -387,4 +405,191 @@ func TestTheEventsArePublished(t *testing.T) {
 			t.Fatalf("the connected state was not published: %v", seen)
 		}
 	}
+}
+
+// TestRetryDelays checks the steps of the ladder. The delays follow the
+// multipliers of the ladder and stop at the maximum.
+func TestRetryDelays(t *testing.T) {
+	cases := []struct {
+		name string
+		base time.Duration
+		max  time.Duration
+		want []time.Duration
+	}{
+		{
+			"the default settings",
+			3 * time.Second,
+			60 * time.Second,
+			[]time.Duration{3 * time.Second, 6 * time.Second, 15 * time.Second, 30 * time.Second, 60 * time.Second},
+		},
+		{
+			"a second at the beginning",
+			1 * time.Second,
+			60 * time.Second,
+			[]time.Duration{1 * time.Second, 2 * time.Second, 5 * time.Second, 10 * time.Second, 30 * time.Second, 60 * time.Second},
+		},
+		{
+			"a short maximum",
+			10 * time.Second,
+			60 * time.Second,
+			[]time.Duration{10 * time.Second, 20 * time.Second, 50 * time.Second, 60 * time.Second},
+		},
+		{
+			"the maximum at the beginning",
+			60 * time.Second,
+			60 * time.Second,
+			[]time.Duration{60 * time.Second},
+		},
+		{
+			"a base above the maximum",
+			120 * time.Second,
+			60 * time.Second,
+			[]time.Duration{60 * time.Second},
+		},
+	}
+	for _, c := range cases {
+		got := retryDelays(c.base, c.max)
+		if len(got) != len(c.want) {
+			t.Errorf("%s: retryDelays = %v, want %v", c.name, got, c.want)
+			continue
+		}
+		for i := range got {
+			if got[i] != c.want[i] {
+				t.Errorf("%s: retryDelays = %v, want %v", c.name, got, c.want)
+				break
+			}
+		}
+	}
+}
+
+// TestNextFailures checks that the ladder starts over once a connection held
+// long enough, and that a short connection moves it to the next step.
+func TestNextFailures(t *testing.T) {
+	now := time.Now()
+	stable := 60 * time.Second
+
+	if got := nextFailures(3, now.Add(-2*time.Minute), now, stable); got != 1 {
+		t.Errorf("a stable connection gives %d failures, want 1", got)
+	}
+	if got := nextFailures(3, now.Add(-time.Second), now, stable); got != 4 {
+		t.Errorf("a short connection gives %d failures, want 4", got)
+	}
+}
+
+// TestTheRetryDelayFollowsTheLadder checks that the wait between two
+// attempts grows with every failure instead of staying at the first step.
+func TestTheRetryDelayFollowsTheLadder(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.Settings.ReconnectDelaySeconds = 1
+	cfg.Settings.MaxReconnectDelaySeconds = 60
+	mgr := newManager(t, cfg, func(context.Context, sshclient.Options) (client, error) {
+		return nil, errors.New("the host is down")
+	})
+	defer mgr.Close()
+
+	events, cancel := mgr.Subscribe()
+	defer cancel()
+
+	if err := mgr.Start("t1"); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+
+	want := []string{
+		i18n.T("detail.retry_in", time.Second),
+		i18n.T("detail.retry_in", 2*time.Second),
+	}
+	got := collectDelays(t, events, len(want))
+	for i, w := range want {
+		if got[i] != w {
+			t.Errorf("the delay %d is %q, want %q", i, got[i], w)
+		}
+	}
+}
+
+// TestTheRetryDelayStartsOverAfterAStableConnection checks that a
+// connection that held long enough makes the next attempt wait the short
+// delay again: a short outage does not push the delay to its maximum.
+func TestTheRetryDelayStartsOverAfterAStableConnection(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.Settings.ReconnectDelaySeconds = 1
+	cfg.Settings.MaxReconnectDelaySeconds = 60
+
+	var mu sync.Mutex
+	attempts := 0
+	mgr := newManager(t, cfg, func(context.Context, sshclient.Options) (client, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		attempts++
+		if attempts == 1 {
+			return nil, errors.New("the host is down")
+		}
+		// The second connection holds long enough and then breaks.
+		return newDyingClient(80 * time.Millisecond), nil
+	})
+	// The connection has to hold for a moment to count as stable.
+	mgr.stableAfter = 50 * time.Millisecond
+	defer mgr.Close()
+
+	events, cancel := mgr.Subscribe()
+	defer cancel()
+
+	if err := mgr.Start("t1"); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+
+	// Both waits are the short one: the ladder starts over after the
+	// connection that held long enough.
+	want := i18n.T("detail.retry_in", time.Second)
+	got := collectDelays(t, events, 2)
+	for i, g := range got {
+		if g != want {
+			t.Errorf("the delay %d is %q, want %q", i, g, want)
+		}
+	}
+}
+
+// TestTheFailureReasonIsReported checks that the interface gets the reason
+// of a failure and not the raw message of the library.
+func TestTheFailureReasonIsReported(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.Hosts[0].AutoReconnect = false
+	cfg.Settings.AutoReconnectDefault = false
+	mgr := newManager(t, cfg, func(context.Context, sshclient.Options) (client, error) {
+		return nil, errors.New("ssh: handshake failed: ssh: unable to authenticate")
+	})
+	defer mgr.Close()
+
+	if err := mgr.Start("t1"); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	waitForState(t, mgr, "t1", StateError)
+
+	status, _ := mgr.StatusOf("t1")
+	if status.Reason != string(failcause.ReasonAuth) {
+		t.Errorf("the reason is %q, want %q", status.Reason, failcause.ReasonAuth)
+	}
+	if status.LastError != i18n.T("cause.auth") {
+		t.Errorf("the error is %q, want %q", status.LastError, i18n.T("cause.auth"))
+	}
+}
+
+// collectDelays waits for the given number of reconnecting delays and
+// returns them in the order they were published.
+func collectDelays(t *testing.T, events <-chan Event, count int) []string {
+	t.Helper()
+	var got []string
+	deadline := time.After(30 * time.Second)
+	for len(got) < count {
+		select {
+		case ev := <-events:
+			if ev.Status.State != StateReconnecting {
+				continue
+			}
+			// Every attempt publishes its own delay.
+			got = append(got, ev.Status.Detail)
+		case <-deadline:
+			t.Fatalf("only %d delays were published: %v", len(got), got)
+		}
+	}
+	return got
 }

@@ -10,6 +10,7 @@ import (
 	"embed"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"net"
@@ -24,6 +25,7 @@ import (
 
 	"ssh-tunnel/internal/autostart"
 	"ssh-tunnel/internal/config"
+	"ssh-tunnel/internal/failcause"
 	"ssh-tunnel/internal/i18n"
 	"ssh-tunnel/internal/manager"
 	"ssh-tunnel/internal/sshclient"
@@ -962,7 +964,10 @@ func (s *Server) verifyHost(w http.ResponseWriter, r *http.Request) {
 		Settings: s.mgr.Config().Settings,
 	})
 	if err != nil {
-		s.writeError(w, http.StatusBadRequest, i18n.E("err.auth_failed", err))
+		// The reason tells the user what to change: the raw message of
+		// the library only says that the handshake failed.
+		_, message := failcause.Describe(err)
+		s.writeError(w, http.StatusBadRequest, errors.New(message))
 		return
 	}
 	client.Close()

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"ssh-tunnel/internal/config"
+	"ssh-tunnel/internal/failcause"
 	"ssh-tunnel/internal/forward"
 	"ssh-tunnel/internal/i18n"
 	"ssh-tunnel/internal/logging"
@@ -51,8 +52,11 @@ type Status struct {
 	Detail         string    `json:"detail,omitempty"`
 	ConnectedSince time.Time `json:"connectedSince,omitempty"`
 	LastError      string    `json:"lastError,omitempty"`
-	Reconnects     int       `json:"reconnects"`
-	Uptime         string    `json:"uptime,omitempty"`
+	// Reason tells why the tunnel failed. It is empty while the tunnel
+	// works and holds one of the reasons of the failcause package.
+	Reason     string `json:"reason,omitempty"`
+	Reconnects int    `json:"reconnects"`
+	Uptime     string `json:"uptime,omitempty"`
 }
 
 // Event is published whenever the status of a tunnel changes.
@@ -82,19 +86,23 @@ type Manager struct {
 	closed  bool
 	// dial opens the SSH connection of a tunnel.
 	dial func(ctx context.Context, opts sshclient.Options) (client, error)
+	// stableAfter is the time a connection has to hold before the retry
+	// ladder starts over.
+	stableAfter time.Duration
 }
 
 // New creates a manager for the given configuration.
 func New(cfg *config.Config, log *logging.Logger) *Manager {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Manager{
-		cfg:     cfg,
-		log:     log,
-		tunnels: map[string]*tunnel{},
-		subs:    map[chan Event]struct{}{},
-		ctx:     ctx,
-		cancel:  cancel,
-		dial:    dialSSH,
+		cfg:         cfg,
+		log:         log,
+		tunnels:     map[string]*tunnel{},
+		subs:        map[chan Event]struct{}{},
+		ctx:         ctx,
+		cancel:      cancel,
+		dial:        dialSSH,
+		stableAfter: defaultStableAfter,
 	}
 }
 
@@ -376,6 +384,7 @@ type tunnel struct {
 	state      State
 	detail     string
 	lastError  string
+	reason     failcause.Reason
 	since      time.Time
 	reconnects int
 
@@ -403,6 +412,7 @@ func (t *tunnel) status() Status {
 		State:          t.state,
 		Detail:         t.detail,
 		LastError:      t.lastError,
+		Reason:         string(t.reason),
 		Reconnects:     t.reconnects,
 		ConnectedSince: t.since,
 	}
@@ -420,19 +430,88 @@ func (t *tunnel) set(state State, detail string) {
 	t.manager.publish(t.status())
 }
 
+// fail records the reason of a failure and shows it in the interface. The
+// raw error stays in the log: it holds the details that the reason does
+// not.
+func (t *tunnel) fail(reason failcause.Reason, message string) {
+	t.mu.Lock()
+	t.reason = reason
+	t.lastError = message
+	t.mu.Unlock()
+	t.set(StateError, message)
+}
+
+// countReconnect records one more reconnect.
+func (t *tunnel) countReconnect() {
+	t.mu.Lock()
+	t.reconnects++
+	t.mu.Unlock()
+}
+
+// defaultStableAfter is the time a connection has to hold before the retry
+// ladder starts over. A connection that lasted that long was healthy, so
+// the next failure is treated as the first one: a short network outage does
+// not push the delay to its maximum.
+const defaultStableAfter = 60 * time.Second
+
+// retryLadder holds the multipliers of the retry delays. The steps grow
+// with every failed attempt and stop at the maximum: with the default
+// settings the sequence is 3s, 6s, 15s, 30s and 60s.
+//
+// A ladder is easier to follow than a plain doubling: the user sees how
+// long the program waits before the next attempt, and a server that drops
+// the connection right away is not called every second.
+var retryLadder = []int{1, 2, 5, 10, 30}
+
+// retryDelays returns the delay of every step of the ladder, from the first
+// one to the maximum.
+func retryDelays(base, max time.Duration) []time.Duration {
+	out := make([]time.Duration, 0, len(retryLadder)+1)
+	for _, m := range retryLadder {
+		d := time.Duration(m) * base
+		if d > max {
+			d = max
+		}
+		if len(out) == 0 || out[len(out)-1] != d {
+			out = append(out, d)
+		}
+	}
+	if out[len(out)-1] != max {
+		out = append(out, max)
+	}
+	return out
+}
+
+// nextFailures returns the number of failed attempts after a connection
+// ended.
+//
+// A connection that held longer than stable was healthy: the next failure
+// is treated as the first one, so that the ladder starts over and the
+// retry happens quickly.
+func nextFailures(failures int, connectedAt, now time.Time, stable time.Duration) int {
+	if now.Sub(connectedAt) >= stable {
+		return 1
+	}
+	return failures + 1
+}
+
 func (t *tunnel) run(ctx context.Context) {
 	defer close(t.done)
 	m := t.manager
 	settings := m.cfg.Settings
-	delay := time.Duration(settings.ReconnectDelaySeconds) * time.Second
-	if delay <= 0 {
-		delay = 3 * time.Second
+	base := time.Duration(settings.ReconnectDelaySeconds) * time.Second
+	if base <= 0 {
+		base = 3 * time.Second
 	}
 	maxDelay := time.Duration(settings.MaxReconnectDelaySeconds) * time.Second
 	if maxDelay <= 0 {
 		maxDelay = 60 * time.Second
 	}
+	delays := retryDelays(base, maxDelay)
 	autoReconnect := t.host.AutoReconnect || settings.AutoReconnectDefault
+	// failures counts the failed attempts in a row. It picks the step of
+	// the ladder and starts over once a connection held long enough.
+	failures := 0
 
 	for {
 		if ctx.Err() != nil {
@@ -440,16 +519,17 @@ func (t *tunnel) run(ctx context.Context) {
 			return
 		}
 		if t.reconnects > 0 {
+			step := failures - 1
+			if step < 0 {
+				step = 0
+			}
+			delay := delays[min(step, len(delays)-1)]
 			t.set(StateReconnecting, i18n.T("detail.retry_in", delay))
 			select {
 			case <-ctx.Done():
 				t.set(StateStopped, i18n.T("detail.stopped"))
 				return
 			case <-time.After(delay):
-			}
-			delay *= 2
-			if delay > maxDelay {
-				delay = maxDelay
 			}
 		}
 
@@ -459,21 +539,22 @@ func (t *tunnel) run(ctx context.Context) {
 			Settings: settings,
 		})
 		if err != nil {
-			t.mu.Lock()
-			t.lastError = err.Error()
-			t.mu.Unlock()
-			t.set(StateError, err.Error())
+			reason, message := failcause.Describe(err)
+			t.fail(reason, message)
 			m.log.Printf("%s", i18n.T("log.tunnel_error", t.config.DisplayName(), err))
 			if !autoReconnect {
 				return
 			}
-			t.reconnects++
+			t.countReconnect()
+			failures++
 			continue
 		}
 
+		connectedAt := time.Now()
 		t.mu.Lock()
-		t.since = time.Now()
+		t.since = connectedAt
 		t.lastError = ""
+		t.reason = ""
 		t.mu.Unlock()
 		t.set(StateConnected, i18n.T("detail.connected_to", t.host.Address()))
 		m.log.Printf("%s", i18n.T("log.connected", t.config.DisplayName(), t.host.Address()))
@@ -485,23 +566,26 @@ func (t *tunnel) run(ctx context.Context) {
 			return
 		}
 		if err != nil {
-			t.mu.Lock()
-			t.lastError = err.Error()
-			t.mu.Unlock()
+			reason, message := failcause.Describe(err)
+			t.fail(reason, message)
 			m.log.Printf("%s", i18n.T("log.lost", t.config.DisplayName(), err))
 			// A local address that cannot be bound will not become
 			// available by retrying: stop instead of looping.
 			var bindErr *forward.BindError
 			if errors.As(err, &bindErr) {
-				t.set(StateError, err.Error())
 				return
 			}
+		} else {
+			t.set(StateError, i18n.T("detail.connection_lost"))
 		}
-		t.set(StateError, i18n.T("detail.connection_lost"))
 		if !autoReconnect {
 			return
 		}
-		t.reconnects++
+		// A connection that held long enough was healthy: the ladder
+		// starts over, so that the next attempt waits the short delay
+		// again.
+		failures = nextFailures(failures, connectedAt, time.Now(), m.stableAfter)
+		t.countReconnect()
 	}
 }
 
@@ -537,6 +621,6 @@ func (t *tunnel) runForward(ctx context.Context, conn client) error {
 	case <-ctx.Done():
 		return nil
 	case <-conn.Done():
-		return i18n.E("err.ssh_connection_closed")
+		return &failcause.ClosedError{Message: i18n.T("err.ssh_connection_closed")}
 	}
 }
