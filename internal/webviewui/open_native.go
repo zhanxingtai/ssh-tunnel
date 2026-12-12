@@ -139,6 +139,10 @@ func openWindow(url string, opts Options) (err error) {
 	setWindowIcon(w.Window())
 
 	installCloseHandler(hwnd, opts.HideOnClose)
+	if FixedSize {
+		// The page is made for this size: the window keeps it.
+		fixWindowSize(hwnd)
+	}
 
 	stateMu.Lock()
 	windowHwnd = hwnd

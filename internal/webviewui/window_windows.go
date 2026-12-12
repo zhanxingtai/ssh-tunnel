@@ -17,11 +17,50 @@ import (
 const (
 	wmClose = 0x0010
 	wmQuit  = 0x0012
+	// wmGetMinMaxInfo is asked before every resize: the window reports
+	// there how small and how big it may become.
+	wmGetMinMaxInfo = 0x0024
 
 	swHide    = 0
 	swShow    = 5
 	swRestore = 9
 )
+
+// The styles of a window that tell whether it can be resized.
+const (
+	// wsThickFrame is the frame that can be dragged to resize the window.
+	wsThickFrame = 0x00040000
+	// wsMaximizeBox is the button that maximizes the window.
+	wsMaximizeBox = 0x00010000
+)
+
+// gwlStyle is the index of the style of the window.
+var gwlStyle = int32(-16)
+
+// rect is the Win32 RECT structure.
+type rect struct {
+	left   int32
+	top    int32
+	right  int32
+	bottom int32
+}
+
+// point is the Win32 POINT structure.
+type point struct {
+	x int32
+	y int32
+}
+
+// minMaxInfo is the Win32 MINMAXINFO structure. It tells how small and how
+// big the window may become.
+type minMaxInfo struct {
+	reserved     point
+	maxSize      point
+	maxPosition  point
+	minTrackSize point
+	maxTrackSize point
+	flags        uint32
+}
 
 // The values of the thread-local hook that keeps the webview window hidden
 // while it is created.
@@ -62,6 +101,7 @@ var (
 	pSetWindowsHookExW      = user32.NewProc("SetWindowsHookExW")
 	pUnhookWindowsHookEx    = user32.NewProc("UnhookWindowsHookEx")
 	pCallNextHookEx         = user32.NewProc("CallNextHookEx")
+	pGetWindowRect          = user32.NewProc("GetWindowRect")
 )
 
 // The window procedure of the webview window is replaced, so that closing
@@ -72,6 +112,12 @@ var (
 	originalProc  uintptr
 	installedHwnd uintptr
 	hideOnClose   bool
+
+	// fixedWidth and fixedHeight hold the size the window is kept at. Zero
+	// means the window may be resized.
+	fixedSizeMu sync.Mutex
+	fixedWidth  int32
+	fixedHeight int32
 )
 
 var closeHandlerCallback = windows.NewCallback(closeHandlerProc)
@@ -101,7 +147,7 @@ func installCloseHandler(hwnd uintptr, hide bool) {
 }
 
 // closeHandlerProc is the window procedure of the webview window.
-func closeHandlerProc(hwnd, message, wParam, lParam uintptr) (result uintptr) {
+func closeHandlerProc(hwnd, message, wParam uintptr, lParam unsafe.Pointer) (result uintptr) {
 	// A panic inside a callback would end the program, so it is caught
 	// here.
 	defer func() {
@@ -115,6 +161,18 @@ func closeHandlerProc(hwnd, message, wParam, lParam uintptr) (result uintptr) {
 	original := originalProc
 	procMu.Unlock()
 
+	if message == wmGetMinMaxInfo {
+		// The window keeps the size it was created with: every way of
+		// resizing it is clamped to that size.
+		width, height := fixedSize()
+		if width > 0 && height > 0 && lParam != nil {
+			info := (*minMaxInfo)(lParam)
+			info.maxSize = point{x: width, y: height}
+			info.minTrackSize = point{x: width, y: height}
+			info.maxTrackSize = point{x: width, y: height}
+			return 0
+		}
+	}
 	if message == wmClose && hide {
 		// Hide the window instead of destroying it: the program stays in
 		// the notification area.
@@ -124,8 +182,42 @@ func closeHandlerProc(hwnd, message, wParam, lParam uintptr) (result uintptr) {
 	if original == 0 {
 		return 0
 	}
-	out, _, _ := pCallWindowProcW.Call(original, hwnd, message, wParam, lParam)
+	out, _, _ := pCallWindowProcW.Call(original, hwnd, message, wParam, uintptr(lParam))
 	return out
+}
+
+// fixedSize returns the size the window is kept at.
+func fixedSize() (int32, int32) {
+	fixedSizeMu.Lock()
+	defer fixedSizeMu.Unlock()
+	return fixedWidth, fixedHeight
+}
+
+// fixWindowSize keeps the window at the size it has now.
+//
+// The frame that can be dragged to resize the window is taken away, and the
+// size is clamped for every other way of resizing, so that the page keeps
+// the layout it was made for.
+func fixWindowSize(hwnd uintptr) {
+	if hwnd == 0 {
+		return
+	}
+	var box rect
+	if ret, _, _ := pGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&box))); ret == 0 {
+		return
+	}
+	width := box.right - box.left
+	height := box.bottom - box.top
+	if width <= 0 || height <= 0 {
+		return
+	}
+	fixedSizeMu.Lock()
+	fixedWidth, fixedHeight = width, height
+	fixedSizeMu.Unlock()
+
+	style, _, _ := pGetWindowLongPtrW.Call(hwnd, uintptr(gwlStyle))
+	style &^= wsThickFrame | wsMaximizeBox
+	pSetWindowLongPtrW.Call(hwnd, uintptr(gwlStyle), style)
 }
 
 // showWindow brings the window to the front.

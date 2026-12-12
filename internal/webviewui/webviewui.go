@@ -20,6 +20,14 @@ const (
 	DefaultHeight = 720
 )
 
+// FixedSize keeps the window at the size it was created with.
+//
+// The page is laid out for that size and scrolls inside its panels, so a
+// bigger window would only give the lists more room while a smaller one
+// would break the layout. Windows only; the other platforms open the page
+// in the browser, which the user resizes as they like.
+const FixedSize = true
+
 // Options controls the native window.
 type Options struct {
 	// HideOnClose keeps the window in the background when the user closes
