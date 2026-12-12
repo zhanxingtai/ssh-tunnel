@@ -4,13 +4,18 @@
 
 <img src="assets/banner.svg" alt="ssh-tunnel" width="720">
 
-A Go-based SSH port-forwarding and SOCKS5 proxy manager with a native UI, system tray, and CLI.
-It supports automatic reconnect, keepalive, host key verification, and autostart.
+A Go-based SSH port-forwarding and proxy manager (SOCKS5 / HTTP CONNECT) with a native UI,
+system tray, and CLI. It supports automatic reconnect, keepalive, host key verification,
+and autostart.
 
 ## Features
 
-- Local / remote port forwarding and a SOCKS5 proxy;
-- Live connection status, exponential-backoff reconnect, and a 30s keepalive by default;
+- Local / remote port forwarding and a SOCKS5 / HTTP proxy;
+- Live connection status, reconnect on a ladder of delays (3s, 6s, 15s, 30s, 60s by default,
+  counted from the start again once a connection held long enough), and a 30s keepalive;
+- Failures are shown with a reason and a hint: authentication failure, changed host key,
+  local port already in use, and so on;
+- Import of the hosts and the forwarding rules of the OpenSSH `~/.ssh/config`;
 - Native window (WebView2 on Windows), system tray, and single-instance mode;
 - Simplified Chinese / English UI and CLI, with system / dark / light themes;
 - Host key verification with TOFU; changed keys are rejected;
@@ -88,6 +93,7 @@ Tunnel types:
 | `local` | Local forwarding | Local listen address | Remote target address |
 | `remote` | Remote forwarding | Remote listen address | Local target address |
 | `socks5` | SOCKS5 proxy | Local listen address | Optional; empty for a dynamic proxy |
+| `http` | HTTP CONNECT proxy | Local listen address | Optional; empty for a dynamic proxy |
 
 Authentication:
 
@@ -105,12 +111,14 @@ next to the configuration file. See [Security notes](#security-notes).
 ```bash
 ./ssh-tunnel                            # open the UI
 ./ssh-tunnel run website                # run one tunnel in the foreground
-./ssh-tunnel daemon [tunnel...]         # run tunnels in the background
+./ssh-tunnel daemon [--all] [tunnel...] # run tunnels in the background (--all starts every tunnel)
 ./ssh-tunnel tray                       # stay in the system tray (Windows)
 ./ssh-tunnel autostart on|off|status [method]
 ./ssh-tunnel service start|stop|restart|status [method]
-./ssh-tunnel config list|show|host|tunnel
+./ssh-tunnel config list|show|host|tunnel|addr|token|import
 ./ssh-tunnel config path
+./ssh-tunnel version
+./ssh-tunnel help
 ```
 
 Global options: `--config <file>`, `--addr <address>`, `--no-open`, and
@@ -123,9 +131,20 @@ system / dark / light themes, and shows the current version and website link in 
 **Tunnels** is grouped by host and lets you expand, start, stop, edit, or delete tunnels;
 **Logs** shows connection and forwarding events in real time.
 
+When a tunnel fails, the reason and a hint are written under its name (for instance
+"authentication failed: check the user name, the password and the private key"). The reason
+stays visible while the tunnel retries and clears once the connection is back; the raw error
+stays in the log.
+
+The host list has an **Import from the SSH configuration** button: the program reads
+`~/.ssh/config`, lists the hosts and the forwarding rules it finds, and adds the ones that
+are ticked. The file is only read, never written. The hosts that need a jump host
+(`ProxyJump`) are marked and skipped, because jump chains are not supported yet.
+
 **Settings** changes the language, theme, autostart, keepalive interval, connection timeout,
-and reconnect options, and holds the listen address of the interface and the fixed access
-token. Saving connection or reconnect settings restarts running tunnels once.
+and reconnect options (including the "reconnect after a failure" default of new hosts), and
+holds the listen address of the interface and the fixed access token.
+Saving connection or reconnect settings restarts running tunnels once.
 The same `user@host:port` cannot be added twice.
 
 Windows has only one autostart method, so the method selector is hidden; Linux can choose
@@ -208,6 +227,37 @@ The passphrase works the same way: `--passphrase`, `--passphrase -`, `--passphra
 Tunnel options: `--name`, `--host`, `--type`, `--listen`, `--target`, `--auto-start`,
 `--no-auto-start`.
 
+## Import from the OpenSSH configuration
+
+The servers the user works with are already written in `~/.ssh/config`. The import reads
+them, together with the forwarding rules that are in there:
+
+```bash
+# without a name: only list them, nothing is written
+ssh-tunnel config import
+
+# import the named hosts
+ssh-tunnel config import prod web
+
+# use another file
+ssh-tunnel config import --ssh-config /etc/ssh/ssh_config
+```
+
+| Written in OpenSSH | Imported as |
+| --- | --- |
+| `Host prod` + `HostName` | a host, named after the alias |
+| `User` / `Port` | the user and the port of the host |
+| `IdentityFile` | key authentication (the default key or the SSH agent when the file is gone) |
+| `LocalForward` | a local forward |
+| `RemoteForward` | a remote forward |
+| `DynamicForward` | a SOCKS5 proxy |
+| `ProxyJump` | skipped, with the reason |
+
+The file is only read, never written. A host that is already there is skipped.
+The parser follows ssh_config(5): the keywords are case insensitive, the **first** value of
+a keyword wins, a block of wildcards only holds defaults, and the tokens `%h`, `%r`, `%p`
+are expanded.
+
 Service management:
 
 ```bash
@@ -223,6 +273,7 @@ process directly, with the PID recorded in `~/.config/ssh-tunnel/daemon.pid`.
 ## Windows
 
 - `make build-windows` produces `bin/ssh-tunnel.exe` and requires the WebView2 runtime;
+- The release archive is `ssh-tunnel-windows-x64.zip`;
 - Running it opens the native window and keeps a tray icon; closing the window only minimizes
   to the tray, and **Exit** from the tray menu terminates the program;
 - `ssh-tunnel.exe tray` stays in the tray without opening a window;
@@ -266,9 +317,33 @@ All user data lives in `~/.config/ssh-tunnel/`:
 | `secrets.enc` / `secrets.key` | The encrypted credentials and their key, used by the fallback |
 | `ssh-tunnel.log` | Runtime log |
 | `ssh-tunnel.lock` | Single-instance lock (unix) |
+| `daemon.pid` | The process number of the background instance |
 | `runtime.json` | Running instance information (UI address, PID) |
 
 On Windows this is `C:\Users\<user>\.config\ssh-tunnel\`.
+
+## Failure reasons and reconnects
+
+The interface shows a fixed sentence per reason; the raw error stays in the log:
+
+| Reason | Shown as | What to do |
+| --- | --- | --- |
+| `auth` | authentication failed | check the user name, the password and the private key |
+| `host_key` | the host key does not match the recorded one | confirm whether the server changed its key, then remove the old entry of known_hosts |
+| `key_file` | the private key is unusable | the key file cannot be read or parsed |
+| `config` | the local settings are wrong, retrying will not help | check the credentials of the host and the known_hosts file |
+| `protocol` | no common algorithm with the server | try a newer server or client |
+| `unreachable` / `refused` / `dns` | the host is unreachable / the connection was refused / the name could not be resolved | check the address, the port and the network |
+| `timeout` | the connection timed out | the handshake did not finish in time |
+| `port_in_use` | the local port is already in use | pick another listen address |
+| `remote_bind` | the remote port could not be bound | the port may be taken, or `GatewayPorts` of the server does not allow that address |
+| `target` | the destination is unreachable | the tunnel is up but the target cannot be reached |
+| `permission` / `network` / `closed` | permission denied / the network broke / the connection was closed | — |
+
+The retries follow a ladder: the delay is the *reconnect interval* times 1, 2, 5, 10 and 30,
+and stops at the *maximum reconnect interval*. With the default settings that is 3s, 6s, 15s,
+30s and 60s. A connection that held for more than 60 seconds starts the count over, so a
+short outage does not push the wait to its maximum.
 
 ## Security notes
 

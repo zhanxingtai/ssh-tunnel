@@ -8,3 +8,4 @@ dist/
 DESIGN.md
 __pycache__/
 .gitea/
+.dsh-acl-out/

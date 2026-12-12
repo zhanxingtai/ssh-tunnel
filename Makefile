@@ -10,7 +10,7 @@ GO ?= go
 #
 # -H windowsgui 让 Windows 以 GUI 子系统启动，程序不分配控制台，
 # 免得开出一个黑窗口。链接器只在 PE 文件上认这个参数，其它平台会忽略它。
-.PHONY: all build build-webview build-windows build-darwin build-all test vet fmt check clean install icons
+.PHONY: all build build-webview build-windows build-darwin build-all test vet fmt check checkdocs clean install icons
 
 all: build
 
@@ -43,7 +43,10 @@ vet:
 fmt:
 	$(GO) fmt ./...
 
-check: fmt vet test
+checkdocs:
+	python3 scripts/checkdocs.py
+
+check: fmt vet test checkdocs
 
 install: build
 	install -m 0755 $(BIN)/$(BINARY) $(DESTDIR)/usr/local/bin/$(BINARY)
