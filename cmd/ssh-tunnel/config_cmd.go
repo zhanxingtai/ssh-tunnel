@@ -39,6 +39,8 @@ func runConfigCLI(args []string) error {
 		return configToken(args[1:])
 	case "addr":
 		return configAddr(args[1:])
+	case "import":
+		return configImport(args[1:])
 	default:
 		return i18n.E("err.unknown_config_action", args[0])
 	}

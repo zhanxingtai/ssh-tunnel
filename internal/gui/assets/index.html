@@ -380,6 +380,14 @@
   .check input { width: auto; accent-color: var(--accent); }
   .check label { font-size: 13px; color: var(--fg2); }
   .dlg-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 22px; border-top: 1px solid var(--line); }
+  /* 从 OpenSSH 配置导入的列表 */
+  .import-list { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; max-height: 46vh; overflow-y: auto; }
+  .import-row { display: flex; align-items: flex-start; gap: 10px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+  .import-row.skip { opacity: .6; cursor: default; }
+  .import-row input { width: auto; margin-top: 2px; accent-color: var(--accent); }
+  .import-name { font-weight: 600; color: var(--fg2); }
+  .import-meta { font-size: 12px; color: var(--muted); }
+  .import-skip { font-size: 12px; color: var(--warn); margin-top: 2px; }
   .err { color: var(--err-fg); min-height: 18px; font-size: 13px; margin-top: 12px; }
   .ok { color: var(--ok-fg); min-height: 18px; font-size: 13px; margin-top: 12px; }
   .hidden { display: none !important; }
@@ -439,6 +447,7 @@
             <span class="pane-title" data-i18n="ui.hosts_title">主机</span>
             <span class="pane-count" id="hostcount"></span>
             <div class="spacer"></div>
+            <button class="ghost icon-btn" onclick="openSSHImport()" data-i18n-title="ui.import_from_ssh"><span data-icon="download"></span></button>
             <button class="ghost icon-btn" onclick="openHostForm()" data-i18n-title="ui.new_host"><span data-icon="plus"></span></button>
           </div>
           <div class="search">
@@ -628,6 +637,22 @@
   </form>
 </dialog>
 
+<dialog id="sshdlg">
+  <form method="dialog" onsubmit="return false;">
+  <div class="dlg-body">
+    <h2 data-i18n="ui.import_from_ssh">从 SSH 配置导入</h2>
+    <p class="muted small" id="sshsource"></p>
+    <div class="import-list" id="sshlist"></div>
+    <div class="err" id="ssherr"></div>
+    <div class="ok" id="sshok"></div>
+  </div>
+  <div class="dlg-foot">
+    <button class="icon-btn" onclick="closeSSHImport()" data-i18n-title="ui.cancel"><span data-icon="x"></span></button>
+    <button class="primary icon-btn" onclick="applySSHImport()" data-i18n-title="ui.import_action"><span data-icon="check"></span></button>
+  </div>
+  </form>
+</dialog>
+
 <script src="i18n.js"></script>
 <script>
 let hosts = [], tunnels = [], statuses = [];
@@ -694,7 +719,8 @@ const ICONS = {
   plug: '<path d="M9 3v6M15 3v6"/><path d="M6 9h12v2a6 6 0 0 1-12 0z"/><path d="M12 17v4"/>',
   check: '<path d="M20 6L9 17l-5-5"/>',
   x: '<path d="M18 6L6 18M6 6l12 12"/>',
-  upload: '<path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 20h16"/>'
+  upload: '<path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 20h16"/>',
+  download: '<path d="M12 4v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/>'
 };
 
 /* icon returns the inline SVG of a name. */
@@ -1383,6 +1409,66 @@ async function verifyHostById(id) {
         autoReconnect: h.autoReconnect, insecureHostKey: h.insecureHostKey }) });
     alert(res.detail || t('ui.connect_ok'));
   } catch (e) { alert(e.message); }
+}
+
+/* ---------- 从 OpenSSH 配置导入 ---------- */
+
+/* openSSHImport shows the hosts of the configuration file of OpenSSH. The
+   file is only read, never written. */
+async function openSSHImport() {
+  const list = document.getElementById('sshlist');
+  document.getElementById('ssherr').textContent = '';
+  document.getElementById('sshok').textContent = '';
+  document.getElementById('sshsource').textContent = '';
+  list.innerHTML = `<div class="none">${esc(t('ui.import_loading'))}</div>`;
+  document.getElementById('sshdlg').showModal();
+  try {
+    const data = await api('ssh-import');
+    document.getElementById('sshsource').textContent = data.source || '';
+    renderSSHImport(data.hosts || []);
+  } catch (e) {
+    list.innerHTML = `<div class="none">${esc(e.message)}</div>`;
+  }
+}
+
+/* renderSSHImport draws the hosts the user can pick from. The ones that
+   cannot be imported are shown with their reason and cannot be picked. */
+function renderSSHImport(items) {
+  const list = document.getElementById('sshlist');
+  if (!items.length) {
+    list.innerHTML = `<div class="none">${esc(t('ui.import_empty'))}</div>`;
+    return;
+  }
+  list.innerHTML = items.map(h => `
+    <label class="import-row${h.skip ? ' skip' : ''}">
+      <input type="checkbox" value="${esc(h.name)}"${h.skip ? '' : ' checked'}${h.skip ? ' disabled' : ''}>
+      <div>
+        <div class="import-name">${esc(h.name)}</div>
+        <div class="import-meta">${esc(h.address)} · ${esc(h.user)}${h.keyPath ? ' · ' + esc(h.keyPath) : ''}${h.forwards ? ' · ' + t('ui.import_forwards', h.forwards) : ''}</div>
+        ${h.skip ? `<div class="import-skip">${esc(h.skip)}</div>` : ''}
+      </div>
+    </label>`).join('');
+}
+
+function closeSSHImport() { document.getElementById('sshdlg').close(); }
+
+/* applySSHImport adds the chosen hosts to the configuration. */
+async function applySSHImport() {
+  const errEl = document.getElementById('ssherr');
+  errEl.textContent = '';
+  document.getElementById('sshok').textContent = '';
+  const names = [...document.querySelectorAll('#sshlist input:checked')].map(i => i.value);
+  if (!names.length) {
+    errEl.textContent = t('ui.import_none_selected');
+    return;
+  }
+  try {
+    const res = await api('ssh-import', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ names: names }) });
+    closeSSHImport();
+    refresh();
+    alert(t('ui.import_done', res.imported, res.tunnels));
+  } catch (e) { errEl.textContent = e.message; }
 }
 
 /* ---------- 隧道表单 ---------- */

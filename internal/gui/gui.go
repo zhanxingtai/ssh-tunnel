@@ -58,6 +58,10 @@ type Server struct {
 	port     string
 	wildcard bool
 
+	// sshConfig is the configuration file of OpenSSH that the import
+	// reads. It is empty by default: the file of the user is used then.
+	sshConfig string
+
 	tokenMu sync.Mutex
 
 	mu sync.Mutex
@@ -498,6 +502,10 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request) {
 		s.saveTunnel(w, r)
 	case strings.HasPrefix(path, "tunnels/") && r.Method == http.MethodDelete:
 		s.deleteTunnel(w, strings.TrimPrefix(path, "tunnels/"))
+	case path == "ssh-import" && r.Method == http.MethodGet:
+		s.listSSHImport(w, r)
+	case path == "ssh-import" && r.Method == http.MethodPost:
+		s.importSSHHosts(w, r)
 	case path == "status" && r.Method == http.MethodGet:
 		s.writeJSON(w, s.mgr.Statuses())
 	case path == "info" && r.Method == http.MethodGet:

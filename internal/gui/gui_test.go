@@ -31,6 +31,8 @@ type testAPI struct {
 	*httptest.Server
 	// token authorizes the requests of the test.
 	token string
+	// srv is the server behind the API.
+	srv *Server
 }
 
 // testServer starts a server on a temporary configuration file.
@@ -53,7 +55,7 @@ func testServer(t *testing.T) (*testAPI, string) {
 	if err != nil {
 		t.Fatalf("handler: %v", err)
 	}
-	ts := &testAPI{Server: httptest.NewServer(handler), token: srv.token}
+	ts := &testAPI{Server: httptest.NewServer(handler), token: srv.token, srv: srv}
 	t.Cleanup(ts.Close)
 	return ts, path
 }

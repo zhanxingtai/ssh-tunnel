@@ -12,12 +12,14 @@ Usage:
   ssh-tunnel tray               stay in the system tray (Windows)
   ssh-tunnel autostart <on|off|status> [mechanism]
   ssh-tunnel service <start|stop|restart|status> [mechanism]
-  ssh-tunnel config <path|list|show|host|tunnel|addr|token> ...
+  ssh-tunnel config <path|list|show|host|tunnel|addr|token|import> ...
   ssh-tunnel version
+  ssh-tunnel help
 
 Configuration:
   ssh-tunnel config list                    list every host and tunnel
   ssh-tunnel config show <name or id>       show a host or a tunnel (JSON)
+  ssh-tunnel config import [name...]        import the hosts of the OpenSSH configuration (lists them without a name)
   ssh-tunnel config host add [name] [opts]  add a host
   ssh-tunnel config host edit <name> [opts] change a host
   ssh-tunnel config host remove <name>      remove a host (and its tunnels)
@@ -125,9 +127,25 @@ Interface listen address:
 
 	"msg.auto_start_marker": "  auto-start",
 	// Configuration command line
-	"err.config_requires_action":  "config requires one of: path, list, show, host, tunnel",
-	"err.unknown_config_action":   "unknown config action %q",
-	"msg.no_host_configured":      "no host configured",
+	"err.config_requires_action": "config requires one of: path, list, show, host, tunnel",
+	"err.unknown_config_action":  "unknown config action %q",
+	"err.import_no_hosts":        "there is no host to import in %s",
+	"msg.no_host_configured":     "no host configured",
+	// Import from an OpenSSH configuration
+	"msg.import_no_address":       "no address, nothing to import",
+	"msg.import_needs_jump":       "it needs the jump host %s, jump chains are not supported yet",
+	"msg.import_already_there":    "a host with the same address and user is already there",
+	"msg.import_done":             "imported %d hosts (%d tunnels)",
+	"msg.import_none":             "no host to import",
+	"msg.import_skipped":          "skipped %d hosts",
+	"msg.import_skipped_host":     "  %s: %s",
+	"msg.import_source":           "OpenSSH configuration: %s",
+	"msg.import_line":             "  %-16s %-28s %-10s %s",
+	"msg.import_jump":             "needs the jump host %s",
+	"msg.import_key":              "key %s",
+	"msg.import_forwards":         "%d forwarding rules",
+	"msg.import_hint":             "use ssh-tunnel config import <name> to import one of the hosts above",
+	"msg.import_unknown_host":     "the OpenSSH configuration has no host named %s",
 	"err.show_requires_name":      "show requires a host or tunnel name",
 	"err.neither_host_nor_tunnel": "%q is neither a host nor a tunnel",
 	"err.host_requires_action":    "host requires one of: add, edit, remove",

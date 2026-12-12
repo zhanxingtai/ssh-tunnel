@@ -169,6 +169,13 @@ const I18N = {
     'ui.connect_ok': '连接成功',
     'ui.forbidden': '会话令牌缺失或已失效，请用程序打印的地址打开此页面',
     'ui.forbidden_origin': '请求来源不被允许，请用程序打印的地址打开此页面',
+    'ui.import_from_ssh': '从 SSH 配置导入',
+    'ui.import_action': '导入',
+    'ui.import_loading': '正在读取 SSH 配置…',
+    'ui.import_empty': 'SSH 配置里没有主机',
+    'ui.import_none_selected': '请至少选择一台主机',
+    'ui.import_forwards': '%d 条转发规则',
+    'ui.import_done': '已导入 %d 台主机（%d 条隧道）',
   },
   'en-US': {
     'ui.brand_sub': 'Tunnel Manager',
@@ -334,18 +341,33 @@ const I18N = {
     'ui.connect_ok': 'Connected',
     'ui.forbidden': 'The session token is missing or expired; open this page with the address printed by the program',
     'ui.forbidden_origin': 'The origin of the request is not allowed; open this page with the address printed by the program',
+    'ui.import_from_ssh': 'Import from the SSH configuration',
+    'ui.import_action': 'Import',
+    'ui.import_loading': 'Reading the SSH configuration…',
+    'ui.import_empty': 'The SSH configuration has no host',
+    'ui.import_none_selected': 'Pick at least one host',
+    'ui.import_forwards': '%d forwarding rules',
+    'ui.import_done': 'Imported %d hosts (%d tunnels)',
   },
 };
 
 // currentLang is the language of the interface.
 let currentLang = 'zh-CN';
 
-// t returns the message of the given key in the language in use.
-function t(key) {
+// t returns the message of the given key in the language in use. The
+// optional arguments fill the %s and %d placeholders of the message.
+function t(key, ...args) {
   const dict = I18N[currentLang] || I18N['zh-CN'];
-  if (dict[key] !== undefined) return dict[key];
-  const fallback = I18N['zh-CN'];
-  return fallback[key] !== undefined ? fallback[key] : key;
+  let msg;
+  if (dict[key] !== undefined) {
+    msg = dict[key];
+  } else {
+    const fallback = I18N['zh-CN'];
+    msg = fallback[key] !== undefined ? fallback[key] : key;
+  }
+  if (!args.length) return msg;
+  let i = 0;
+  return msg.replace(/%[sd]/g, () => String(args[i++]));
 }
 
 // setLang switches the language of the interface.

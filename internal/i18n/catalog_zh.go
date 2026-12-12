@@ -12,12 +12,14 @@ var catalogZh = catalog{
   ssh-tunnel tray               驻留系统托盘（Windows）
   ssh-tunnel autostart <on|off|status> [方式]
   ssh-tunnel service <start|stop|restart|status> [方式]
-  ssh-tunnel config <path|list|show|host|tunnel> ...
+  ssh-tunnel config <path|list|show|host|tunnel|addr|token|import> ...
   ssh-tunnel version
+  ssh-tunnel help
 
 配置管理：
   ssh-tunnel config list                    列出所有主机与隧道
   ssh-tunnel config show <名称或标识>        显示主机或隧道（JSON）
+  ssh-tunnel config import [主机名...]       从 OpenSSH 的配置导入主机（不带名字时只列出）
   ssh-tunnel config host add [显示名] [选项] 新增主机
   ssh-tunnel config host edit <名称> [选项]  修改主机
   ssh-tunnel config host remove <名称>       删除主机（及其隧道）
@@ -119,9 +121,25 @@ var catalogZh = catalog{
 
 	"msg.auto_start_marker": "  自动启动",
 	// 配置命令行
-	"err.config_requires_action":  "config 需要以下之一：path、list、show、host、tunnel",
-	"err.unknown_config_action":   "未知的 config 操作 %q",
-	"msg.no_host_configured":      "尚未配置主机",
+	"err.config_requires_action": "config 需要以下之一：path、list、show、host、tunnel",
+	"err.unknown_config_action":  "未知的 config 操作 %q",
+	"err.import_no_hosts":        "%s 里没有可导入的主机",
+	"msg.no_host_configured":     "尚未配置主机",
+	// 从 OpenSSH 配置导入
+	"msg.import_no_address":       "没有地址，无法导入",
+	"msg.import_needs_jump":       "需要跳板主机 %s，当前版本不支持跳板链",
+	"msg.import_already_there":    "已经存在同地址同用户的主机",
+	"msg.import_done":             "已导入 %d 台主机（%d 条隧道）",
+	"msg.import_none":             "没有可导入的主机",
+	"msg.import_skipped":          "已跳过 %d 台主机",
+	"msg.import_skipped_host":     "  %s：%s",
+	"msg.import_source":           "OpenSSH 配置：%s",
+	"msg.import_line":             "  %-16s %-28s %-10s %s",
+	"msg.import_jump":             "需要跳板主机 %s",
+	"msg.import_key":              "私钥 %s",
+	"msg.import_forwards":         "%d 条转发规则",
+	"msg.import_hint":             "用 ssh-tunnel config import <主机名> 导入上面列出的主机",
+	"msg.import_unknown_host":     "OpenSSH 配置里没有名为 %s 的主机",
 	"err.show_requires_name":      "show 需要主机或隧道的名称",
 	"err.neither_host_nor_tunnel": "%q 既不是主机也不是隧道",
 	"err.host_requires_action":    "host 需要以下之一：add、edit、remove",
