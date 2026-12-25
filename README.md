@@ -293,6 +293,9 @@ systemd 由服务管理器启停；cron 与 desktop 方式直接启停后台进�
 | --- | --- |
 | `config.json` | 配置（不含密码与私钥） |
 | `backups/` | 配置备份（按下方保留策略自动清理） |
+| `update-state.json` | 每日更新检查日期与发现的新版本信息 |
+| `ssh-tunnel-restart.log` | 升级重启助手与新进程启动阶段的输出（便于排查重启失败） |
+| `restart-helper-<pid>.exe` | 升级重启时使用的临时助手副本（下次启动自动清理旧副本） |
 | `secrets.enc` / `secrets.key` | 加密文件兜底时存放的凭据及其密钥 |
 | `ssh-tunnel.log` | 运行日志 |
 | `ssh-tunnel.lock` | 单实例锁（unix） |

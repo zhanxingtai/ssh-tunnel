@@ -29,6 +29,7 @@ import (
 	"ssh-tunnel/internal/i18n"
 	"ssh-tunnel/internal/manager"
 	"ssh-tunnel/internal/sshclient"
+	"ssh-tunnel/internal/updater"
 	"ssh-tunnel/internal/version"
 )
 
@@ -64,7 +65,8 @@ type Server struct {
 
 	tokenMu sync.Mutex
 
-	mu sync.Mutex
+	mu      sync.Mutex
+	updater *updater.Checker
 }
 
 // New creates a GUI server.
@@ -540,6 +542,12 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request) {
 		s.importConfigFile(w, r)
 	case path == "config/export" && r.Method == http.MethodGet:
 		s.exportConfigFile(w, r)
+	case path == "update" && r.Method == http.MethodGet:
+		s.updateStatus(w, r)
+	case path == "update/upgrade" && r.Method == http.MethodPost:
+		s.upgradeNow(w, r)
+	case path == "update/restart" && r.Method == http.MethodPost:
+		s.restartUpdated(w, r)
 	case path == "reload" && r.Method == http.MethodPost:
 		cfg, err := config.Load(s.cfgPath)
 		if err != nil {

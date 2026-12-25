@@ -138,6 +138,10 @@
   .brand-subline { display: flex; align-items: center; gap: 8px; }
   .brand-sub { font-size: 11px; letter-spacing: .18em; color: var(--muted2); text-transform: uppercase; }
   .version-tag { padding: 1px 7px; font-size: 10px; line-height: 1.4; letter-spacing: .04em; }
+  button.version-tag { cursor: default; }
+  button.version-tag:hover { border-color: var(--chip-line); color: var(--chip-fg); background: var(--chip); }
+  button.version-tag.has-update { cursor: pointer; border-color: var(--accent); background: var(--sel-bg); color: var(--chip-fg); font-weight: 600; }
+  button.version-tag.has-update:hover { border-color: var(--accent); background: var(--button-hover-bg); color: var(--button-hover-fg); }
   a.version-tag { text-decoration: none; }
   a.version-tag:hover { border-color: var(--accent); color: var(--button-hover-fg); background: var(--button-hover-bg); }
   .spacer { flex: 1; }
@@ -419,7 +423,7 @@
         <div class="brand-name">SSH-Tunnel</div>
         <div class="brand-subline">
           <span class="brand-sub" data-i18n="ui.brand_sub">Tunnel Manager</span>
-          <span class="chip version-tag" id="versiontag" hidden></span>
+          <button type="button" class="chip version-tag" id="versiontag" hidden onclick="clickVersionTag()"></button>
           <a class="chip version-tag" id="officialsite" href="https://zhihuizhanxing.com/" target="_blank" rel="noopener noreferrer" data-i18n="ui.official_site" onclick="return openWebsite(event)">官网</a>
           <span class="summary muted" id="summary"></span>
         </div>
@@ -655,6 +659,15 @@
   </form>
 </dialog>
 
+<dialog id="updatedlg">
+  <div class="dlg-body">
+    <h2 data-i18n="ui.update_dialog_title">版本更新</h2>
+    <p id="updatemsg"></p>
+    <progress id="updateprogress" max="100" value="0" class="hidden" style="width:100%"></progress>
+    <div class="err" id="updateerr"></div>
+  </div>
+  <div class="dlg-foot" id="updatefoot"></div>
+</dialog>
 <input type="file" id="config-file" accept=".json,application/json" class="hidden" onchange="importConfigFile(this)">
 
 <script src="i18n.js"></script>
@@ -1211,6 +1224,148 @@ async function exportConfig() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   } catch (e) { alert(e.message); }
 }
+
+/* ---------- 版本更新 ---------- */
+
+let updateStatus = null;
+let updatePollTimer = null;
+
+async function refreshUpdate() {
+  try {
+    const previous = updateStatus && updateStatus.state;
+    updateStatus = await api('update');
+    renderUpdateNotice();
+    const dlg = document.getElementById('updatedlg');
+    if (dlg.open) {
+      renderUpdateDialog();
+    } else if (previous === 'downloading' && updateStatus.state === 'ready') {
+      openUpdateDialog();
+    }
+  } catch (e) { /* 暂时无法连接更新接口时保留当前提示 */ }
+}
+
+function renderUpdateNotice() {
+  const tag = document.getElementById('versiontag');
+  if (!tag) return;
+  const st = updateStatus;
+  const current = st && st.currentVersion ? st.currentVersion : (tag.dataset.version || '');
+  if (!st || !st.available || !st.latestVersion) {
+    tag.classList.remove('has-update');
+    if (current) tag.textContent = 'v' + String(current).replace(/^v/, '');
+    tag.setAttribute('aria-label', tag.textContent);
+    return;
+  }
+  const version = String(st.latestVersion).replace(/^v/, '');
+  tag.classList.add('has-update');
+  if (st.state === 'downloading') {
+    tag.textContent = t('ui.update_downloading_banner', version) + ' ' + (st.progress || 0) + '%';
+  } else if (st.state === 'ready' || st.state === 'restarting') {
+    tag.textContent = t('ui.update_ready_banner', version);
+  } else {
+    tag.textContent = t('ui.update_available', version);
+  }
+  tag.setAttribute('aria-label', tag.textContent);
+}
+
+function clickVersionTag() {
+  if (updateStatus && updateStatus.available) openUpdateDialog();
+}
+
+function openUpdateDialog() {
+  renderUpdateDialog();
+  const dlg = document.getElementById('updatedlg');
+  if (!dlg.open) dlg.showModal();
+  clearInterval(updatePollTimer);
+  updatePollTimer = setInterval(refreshUpdate, 1000);
+}
+
+function closeUpdateDialog() {
+  document.getElementById('updatedlg').close();
+}
+
+function renderUpdateDialog() {
+  const dlg = document.getElementById('updatedlg');
+  const msg = document.getElementById('updatemsg');
+  const progress = document.getElementById('updateprogress');
+  const err = document.getElementById('updateerr');
+  const foot = document.getElementById('updatefoot');
+  const st = updateStatus || { state: 'idle' };
+  const version = String(st.latestVersion || '').replace(/^v/, '');
+  if (!st.available && st.state !== 'downloading' && st.state !== 'ready' && st.state !== 'restarting') {
+    if (dlg.open) closeUpdateDialog();
+    return;
+  }
+  const sig = [st.state, version, st.error || '', currentLang].join('|');
+
+  if (st.state === 'downloading') {
+    progress.classList.remove('hidden');
+    progress.value = st.progress || 0;
+    msg.textContent = t('ui.update_downloading') + ' ' + (st.progress || 0) + '%';
+    err.textContent = '';
+    if (dlg.dataset.sig !== sig) {
+      foot.innerHTML = `<button onclick="closeUpdateDialog()">${esc(t('ui.update_continue_background'))}</button>`;
+    }
+  } else {
+    progress.classList.add('hidden');
+    if (st.state === 'ready') {
+      msg.textContent = t('ui.update_ready_prompt');
+      err.textContent = '';
+      if (dlg.dataset.sig !== sig) {
+        foot.innerHTML = `<button class="ghost" onclick="closeUpdateDialog()">${esc(t('ui.later'))}</button>` +
+          `<button class="primary" onclick="restartUpdate()">${esc(t('ui.restart_now'))}</button>`;
+      }
+    } else if (st.state === 'restarting') {
+      msg.textContent = t('ui.update_restarting');
+      err.textContent = '';
+      if (dlg.dataset.sig !== sig) foot.innerHTML = '';
+    } else {
+      msg.textContent = t('ui.update_found_prompt', version);
+      err.textContent = st.error || '';
+      if (dlg.dataset.sig !== sig) {
+        foot.innerHTML = `<button class="ghost" onclick="closeUpdateDialog()">${esc(t('ui.ignore'))}</button>` +
+          `<button class="primary" onclick="startUpgrade()">${esc(t('ui.upgrade'))}</button>`;
+      }
+    }
+  }
+  dlg.dataset.sig = sig;
+}
+
+async function startUpgrade() {
+  try {
+    updateStatus = await api('update/upgrade', { method: 'POST' });
+    renderUpdateNotice();
+    renderUpdateDialog();
+  } catch (e) {
+    document.getElementById('updateerr').textContent = e.message;
+  }
+}
+
+async function restartUpdate() {
+  try {
+    await api('update/restart', { method: 'POST' });
+    if (updateStatus) updateStatus.state = 'restarting';
+    renderUpdateDialog();
+    // 浏览器模式下等旧进程退出、新进程监听成功后再刷新页面。
+    setTimeout(async () => {
+      for (let i = 0; i < 60; i++) {
+        try {
+          await api('info');
+          location.reload();
+          return;
+        } catch (e) {
+          await new Promise(resolve => setTimeout(resolve, 500));
+        }
+      }
+    }, 1500);
+  } catch (e) {
+    document.getElementById('updateerr').textContent = e.message;
+  }
+}
+
+document.getElementById('updatedlg').addEventListener('close', () => {
+  clearInterval(updatePollTimer);
+  updatePollTimer = null;
+});
 
 /* ---------- 设置 ---------- */
 
@@ -1791,6 +1946,7 @@ api('info').then(i => {
   document.getElementById('cfgpath').textContent = i.configPath || '';
   const versionTag = document.getElementById('versiontag');
   if (i.version) {
+    versionTag.dataset.version = i.version;
     versionTag.textContent = 'v' + i.version;
     versionTag.hidden = false;
   }
@@ -1801,12 +1957,14 @@ api('info').then(i => {
   applyI18n();
   render();
   loadSettings();
+  refreshUpdate();
 }).catch(e => {
   // 页面是用没有令牌的地址打开的，接口不会应答。
   document.getElementById('cfgpath').textContent = e.message || '';
 });
 refresh();
 setInterval(refresh, 2000);
+setInterval(refreshUpdate, 15000);
 </script>
 </body>
 </html>

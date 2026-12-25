@@ -43,6 +43,9 @@ func main() {
 }
 
 func run(args []string) error {
+	if len(args) > 0 && args[0] == restartLauncherCommand {
+		return runRestartLauncher(args[1:])
+	}
 	// The language is a global option: it is accepted by every command and
 	// may come before the command itself.
 	args = splitLanguage(args)
@@ -299,6 +302,7 @@ func runInterface(args []string) error {
 		URL: sessionURL, PID: os.Getpid(), StartedAt: time.Now(), Window: webviewui.Available(),
 	})
 	defer gui.RemoveRuntimeFile(runtimeFile)
+	setupUpdater(server, cfgPath, runtimeFile, mgr)
 
 	// 启动标记了自动启动的隧道。
 	mgr.StartAuto()
@@ -451,6 +455,7 @@ func runTray(args []string) error {
 	runtimeFile := gui.RuntimeFile(cfgPath)
 	gui.WriteRuntimeFile(runtimeFile, gui.RuntimeInfo{URL: sessionURL, PID: os.Getpid(), StartedAt: time.Now(), Window: webviewui.Available()})
 	defer gui.RemoveRuntimeFile(runtimeFile)
+	setupUpdater(server, cfgPath, runtimeFile, mgr)
 
 	// 启动标记了自动启动的隧道。
 	mgr.StartAuto()
@@ -602,6 +607,7 @@ func runDaemon(args []string) error {
 			URL: server.SessionURL(), PID: os.Getpid(), StartedAt: time.Now(),
 		})
 		defer gui.RemoveRuntimeFile(runtimeFile)
+		setupUpdater(server, cfgPath, runtimeFile, mgr)
 		console.Println(i18n.T("msg.gui_address"), url)
 	}
 

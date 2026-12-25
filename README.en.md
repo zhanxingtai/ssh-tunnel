@@ -315,6 +315,9 @@ All user data lives in `~/.config/ssh-tunnel/`:
 | --- | --- |
 | `config.json` | Configuration (without passwords and private keys) |
 | `backups/` | Configuration backups (pruned automatically by the retention policy below) |
+| `update-state.json` | Last daily update-check date and the discovered release |
+| `ssh-tunnel-restart.log` | Output from the update restart helper and new process startup (for diagnosing restart failures) |
+| `restart-helper-<pid>.exe` | Temporary helper binary used during upgrade restart (stale copies are cleaned up on the next start) |
 | `secrets.enc` / `secrets.key` | The encrypted credentials and their key, used by the fallback |
 | `ssh-tunnel.log` | Runtime log |
 | `ssh-tunnel.lock` | Single-instance lock (unix) |

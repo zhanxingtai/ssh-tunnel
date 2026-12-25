@@ -19,6 +19,19 @@ const I18N = {
     'ui.import_config_confirm1': '文件格式校验通过（%d 台主机、%d 条隧道）。导入将覆盖当前全部主机、隧道和设置，是否继续？',
     'ui.import_config_confirm2': '请再次确认：确定导入并替换当前配置吗？原配置文件会自动备份。',
     'ui.import_config_done': '配置导入完成（%d 台主机、%d 条隧道）。原配置备份位置：%s',
+    'ui.update_dialog_title': '版本更新',
+    'ui.update_available': '发现新版本 v%s',
+    'ui.update_downloading_banner': '正在下载更新 v%s',
+    'ui.update_ready_banner': '新版本 v%s 已就绪，点击重启',
+    'ui.update_found_prompt': '发现 %s 版本，是否立即升级？',
+    'ui.update_downloading': '正在后台下载并安装新版本，请稍候…',
+    'ui.update_continue_background': '后台继续',
+    'ui.update_ready_prompt': '升级完成并已替换程序，是否立即重启？',
+    'ui.update_restarting': '正在重启程序，请稍候…',
+    'ui.ignore': '忽略',
+    'ui.upgrade': '升级',
+    'ui.later': '稍后',
+    'ui.restart_now': '立即重启',
     'ui.new_host': '新建主机',
     'ui.tab_tunnels': '隧道',
     'ui.tab_logs': '日志',
@@ -198,6 +211,19 @@ const I18N = {
     'ui.import_config_confirm1': 'Format check passed (%d hosts, %d tunnels). Importing replaces all current hosts, tunnels and settings. Continue?',
     'ui.import_config_confirm2': 'Confirm again: import and replace the current configuration? The existing file will be backed up first.',
     'ui.import_config_done': 'Configuration imported (%d hosts, %d tunnels). Backup of the previous configuration: %s',
+    'ui.update_dialog_title': 'Version update',
+    'ui.update_available': 'New version v%s available',
+    'ui.update_downloading_banner': 'Downloading update v%s',
+    'ui.update_ready_banner': 'Version v%s is ready — click to restart',
+    'ui.update_found_prompt': 'Found version %s. Upgrade now?',
+    'ui.update_downloading': 'Downloading and installing the new version in the background…',
+    'ui.update_continue_background': 'Continue in background',
+    'ui.update_ready_prompt': 'The update is installed and the program was replaced. Restart now?',
+    'ui.update_restarting': 'Restarting the program…',
+    'ui.ignore': 'Ignore',
+    'ui.upgrade': 'Upgrade',
+    'ui.later': 'Later',
+    'ui.restart_now': 'Restart now',
     'ui.new_host': 'New host',
     'ui.tab_tunnels': 'Tunnels',
     'ui.tab_logs': 'Logs',
@@ -404,4 +430,6 @@ function applyI18n() {
     el.title = text;
     el.setAttribute('aria-label', text);
   });
+  if (typeof renderUpdateNotice === 'function') renderUpdateNotice();
+  if (typeof renderUpdateDialog === 'function' && document.getElementById('updatedlg').open) renderUpdateDialog();
 }
