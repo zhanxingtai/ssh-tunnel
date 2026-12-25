@@ -392,6 +392,8 @@ var catalogZh = catalog{
 	"err.update_replace_failed":    "替换主程序失败：%w",
 	"err.update_state_failed":      "保存更新状态失败：%w",
 	"err.update_restart_failed":    "重启程序失败：%w",
+	"err.shortcut_unsupported":     "当前平台不支持创建桌面快捷方式",
+	"err.shortcut_create_failed":   "创建桌面快捷方式失败：%w",
 	// 托盘
 	"tray.tip":  "SSH-Tunnel · SSH 隧道与 SOCKS5 代理",
 	"tray.open": "打开界面",

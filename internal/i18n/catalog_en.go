@@ -400,6 +400,8 @@ Interface listen address:
 	"err.update_replace_failed":    "could not replace the program: %w",
 	"err.update_state_failed":      "could not save the update state: %w",
 	"err.update_restart_failed":    "could not restart the program: %w",
+	"err.shortcut_unsupported":     "creating a desktop shortcut is not supported on this platform",
+	"err.shortcut_create_failed":   "could not create the desktop shortcut: %w",
 	// Tray
 	"tray.tip":  "SSH-Tunnel · SSH tunnels and SOCKS5 proxies",
 	"tray.open": "Open the interface",

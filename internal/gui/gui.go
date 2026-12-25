@@ -62,6 +62,8 @@ type Server struct {
 	// sshConfig is the configuration file of OpenSSH that the import
 	// reads. It is empty by default: the file of the user is used then.
 	sshConfig string
+	// shortcutDesktopDir overrides the desktop directory in tests.
+	shortcutDesktopDir string
 
 	tokenMu sync.Mutex
 
@@ -524,6 +526,8 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request) {
 		s.saveSettings(w, r)
 	case path == "autostart" && r.Method == http.MethodPost:
 		s.saveAutostart(w, r)
+	case path == "desktop-shortcut" && r.Method == http.MethodPost:
+		s.createDesktopShortcut(w, r)
 	case path == "logs" && r.Method == http.MethodGet:
 		s.writeJSON(w, s.mgr.Log().Lines())
 	case strings.HasPrefix(path, "start/") && r.Method == http.MethodPost:

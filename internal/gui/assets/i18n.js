@@ -37,7 +37,9 @@ const I18N = {
     'ui.tab_logs': '日志',
     'ui.tab_settings': '设置',
     'ui.section_interface': '界面',
-    'ui.section_autostart': '开机自启动',
+    'ui.section_autostart': '启动方式',
+    'ui.create_desktop_shortcut': '创建桌面快捷方式',
+    'ui.desktop_shortcut_created': 'SSH-Tunnel 桌面快捷方式已创建',
     'ui.section_connection': 'SSH 连接',
     'ui.section_reconnect': '重连',
     'ui.field_language': '语言',
@@ -229,7 +231,9 @@ const I18N = {
     'ui.tab_logs': 'Logs',
     'ui.tab_settings': 'Settings',
     'ui.section_interface': 'Interface',
-    'ui.section_autostart': 'Autostart',
+    'ui.section_autostart': 'Startup',
+    'ui.create_desktop_shortcut': 'Create desktop shortcut',
+    'ui.desktop_shortcut_created': 'SSH-Tunnel desktop shortcut created',
     'ui.section_connection': 'SSH connection',
     'ui.section_reconnect': 'Reconnect',
     'ui.field_language': 'Language',
@@ -429,6 +433,10 @@ function applyI18n() {
     const text = t(el.dataset.i18nTitle);
     el.title = text;
     el.setAttribute('aria-label', text);
+  });
+  document.querySelectorAll('[data-tooltip]').forEach(el => {
+    el.removeAttribute('title');
+    el.setAttribute('aria-label', t(el.dataset.tooltip));
   });
   if (typeof renderUpdateNotice === 'function') renderUpdateNotice();
   if (typeof renderUpdateDialog === 'function' && document.getElementById('updatedlg').open) renderUpdateDialog();
