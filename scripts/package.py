@@ -122,7 +122,7 @@ def smoke_test(binary, goos, arch, version):
     actual = run(str(binary.resolve()), 'version')
     if actual != f'{COMPONENT} {version}':
         raise RuntimeError(f'the version does not match: {actual}')
-    subprocess.run([str(binary.resolve()), 'help'], stdout=subprocess.DEVNULL, check=True)
+    subprocess.run([str(binary.resolve()), '-h'], stdout=subprocess.DEVNULL, check=True)
     return 'native version and help passed'
 
 

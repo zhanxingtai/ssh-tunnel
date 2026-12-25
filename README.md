@@ -110,11 +110,16 @@ ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519
 ./ssh-tunnel service start|stop|restart|status [方式]
 ./ssh-tunnel config list|show|host|tunnel|addr|token|import
 ./ssh-tunnel config path
+./ssh-tunnel host|tunnel ...                 # 分别等价于 config host / config tunnel
 ./ssh-tunnel version
-./ssh-tunnel help
+./ssh-tunnel -h                              # 或 --help，显示主命令帮助
+./ssh-tunnel host -h                         # 显示 host 子命令帮助
+./ssh-tunnel host add --help                 # 显示 add 子命令帮助
+./ssh-tunnel config token set -h             # 任意子命令层级都可用 -h / --help
 ```
 
-全局参数：`--config <文件>`、`--addr <地址>`、`--no-open`、`--lang <zh-CN|en-US>`。
+帮助中的参数占位符统一使用英文（如 `[name]`、`[options]`、`<file>`）。帮助参数 `-h` / `--help` 支持逐级查看帮助（也兼容旧式输入位置，如 `host edit NAME -h`）；
+原 `help` 子命令已由 `-h` / `--help` 取代。全局参数：`--config <文件>`、`--addr <地址>`、`--no-open`、`--lang <zh-CN|en-US>`。
 `--config` 可以放在子命令前后。
 
 ## 界面

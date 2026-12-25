@@ -117,10 +117,16 @@ next to the configuration file. See [Security notes](#security-notes).
 ./ssh-tunnel service start|stop|restart|status [method]
 ./ssh-tunnel config list|show|host|tunnel|addr|token|import
 ./ssh-tunnel config path
+./ssh-tunnel host|tunnel ...                 # shortcuts for config host / config tunnel
 ./ssh-tunnel version
-./ssh-tunnel help
+./ssh-tunnel -h                              # or --help, top-level help
+./ssh-tunnel host -h                         # help for the host command
+./ssh-tunnel host add --help                 # help for the add subcommand
+./ssh-tunnel config token set -h             # -h / --help works at every level
 ```
 
+Parameter placeholders in help are always English (`[name]`, `[options]`, `<file>`). `-h` / `--help` shows hierarchical help for every command and subcommand (positional arguments
+before it are ignored, e.g. `host edit NAME -h`). It replaces the former `help` subcommand.
 Global options: `--config <file>`, `--addr <address>`, `--no-open`, and
 `--lang <zh-CN|en-US>`. `--config` may appear before or after the subcommand.
 

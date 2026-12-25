@@ -52,6 +52,14 @@ func run(args []string) error {
 	if langError != nil {
 		return langError
 	}
+	helpPath, helpOK, helpErr := parseHelpArgs(args)
+	if helpErr != nil {
+		return helpErr
+	}
+	if helpOK {
+		printHelp(helpPath)
+		return nil
+	}
 
 	cmd := "ui"
 	if len(args) > 0 && len(args[0]) > 0 && args[0][0] != '-' {
@@ -72,13 +80,14 @@ func run(args []string) error {
 		return runAutostart(args)
 	case "config":
 		return runConfigCLI(args)
+	case "host":
+		return runConfigCLI(append([]string{"host"}, args...))
+	case "tunnel":
+		return runConfigCLI(append([]string{"tunnel"}, args...))
 	case "service":
 		return runService(args)
 	case "version":
 		console.Println("ssh-tunnel", version.Version)
-		return nil
-	case "help", "-h", "--help":
-		usage()
 		return nil
 	default:
 		usage()
@@ -87,7 +96,7 @@ func run(args []string) error {
 }
 
 func usage() {
-	console.Println(i18n.T("usage.text"))
+	printHelp(nil)
 }
 
 // splitLanguage removes the --lang option from the arguments and applies it.
