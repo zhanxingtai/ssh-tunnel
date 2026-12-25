@@ -378,6 +378,9 @@ var catalogZh = catalog{
 	"err.setting_max_too_small": "%s不能小于%s",
 	"log.cannot_restart":        "无法重启隧道 %s：%v",
 
+	"err.config_backup_failed":  "备份配置文件失败：%w",
+	"err.invalid_import_format": "配置文件格式无效：%w",
+	"err.confirm_required":      "导入配置需要先确认",
 	// 托盘
 	"tray.tip":  "SSH-Tunnel · SSH 隧道与 SOCKS5 代理",
 	"tray.open": "打开界面",

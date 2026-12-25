@@ -386,6 +386,9 @@ Interface listen address:
 	"err.setting_max_too_small": "%s must not be smaller than %s",
 	"log.cannot_restart":        "cannot restart the tunnel %s: %v",
 
+	"err.config_backup_failed":  "could not back up the configuration: %w",
+	"err.invalid_import_format": "invalid configuration file format: %w",
+	"err.confirm_required":      "confirmation is required before importing a configuration",
 	// Tray
 	"tray.tip":  "SSH-Tunnel · SSH tunnels and SOCKS5 proxies",
 	"tray.open": "Open the interface",

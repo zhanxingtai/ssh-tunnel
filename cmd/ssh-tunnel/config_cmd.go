@@ -544,7 +544,7 @@ func configHostAdd(args []string) error {
 		return i18n.E("err.host_exists", h.UserAddress())
 	}
 	cfg.UpsertHost(h)
-	if err := cfg.Save(path); err != nil {
+	if err := cfg.SaveWithBackup(path); err != nil {
 		return err
 	}
 	console.Printf("%s\n", i18n.T("msg.host_added", h.DisplayName(), path))
@@ -587,7 +587,7 @@ func configHostEdit(args []string) error {
 		return errs[0]
 	}
 	cfg.UpsertHost(*h)
-	if err := cfg.Save(path); err != nil {
+	if err := cfg.SaveWithBackup(path); err != nil {
 		return err
 	}
 	console.Printf("%s\n", i18n.T("msg.host_updated", h.DisplayName(), path))
@@ -616,7 +616,7 @@ func configHostRemove(args []string) error {
 	if !cfg.RemoveHost(h.ID) {
 		return i18n.E("err.host_not_found", args[0])
 	}
-	if err := cfg.Save(path); err != nil {
+	if err := cfg.SaveWithBackup(path); err != nil {
 		return err
 	}
 	console.Printf("%s\n", i18n.T("msg.host_removed", name, path))
@@ -741,7 +741,7 @@ func configTunnelAdd(args []string) error {
 		return errs[0]
 	}
 	cfg.UpsertTunnel(t)
-	if err := cfg.Save(path); err != nil {
+	if err := cfg.SaveWithBackup(path); err != nil {
 		return err
 	}
 	console.Printf("%s\n", i18n.T("msg.tunnel_added", t.DisplayName(), path))
@@ -793,7 +793,7 @@ func configTunnelEdit(args []string) error {
 		return errs[0]
 	}
 	cfg.UpsertTunnel(*t)
-	if err := cfg.Save(path); err != nil {
+	if err := cfg.SaveWithBackup(path); err != nil {
 		return err
 	}
 	console.Printf("%s\n", i18n.T("msg.tunnel_updated", t.DisplayName(), path))
@@ -822,7 +822,7 @@ func configTunnelRemove(args []string) error {
 	if !cfg.RemoveTunnel(t.ID) {
 		return i18n.E("err.tunnel_not_found", args[0])
 	}
-	if err := cfg.Save(path); err != nil {
+	if err := cfg.SaveWithBackup(path); err != nil {
 		return err
 	}
 	console.Printf("%s\n", i18n.T("msg.tunnel_removed", name, path))

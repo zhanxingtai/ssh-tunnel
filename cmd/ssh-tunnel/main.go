@@ -211,6 +211,9 @@ func setup(configPath string) (*config.Config, *manager.Manager, *logging.Logger
 	if err := cfg.CredentialError(); err != nil {
 		log.Printf("%s", err)
 	}
+	if err := config.PruneBackups(configPath, time.Now()); err != nil {
+		log.Printf("prune config backups: %v", err)
+	}
 	applyLanguage(cfg)
 	return cfg, manager.New(cfg, log), log, configPath, nil
 }

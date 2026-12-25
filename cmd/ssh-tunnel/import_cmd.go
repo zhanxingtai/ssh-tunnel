@@ -60,7 +60,7 @@ func configImport(args []string) error {
 		console.Errorf("%s\n", i18n.T("msg.import_unknown_host", name))
 	}
 	result := cfg.ImportSSHHosts(selected)
-	if err := cfg.Save(path); err != nil {
+	if err := cfg.SaveWithBackup(path); err != nil {
 		return err
 	}
 

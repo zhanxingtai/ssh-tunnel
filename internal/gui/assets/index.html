@@ -426,7 +426,9 @@
       </div>
     </div>
     <div class="spacer"></div>
-    <button class="ghost icon-btn" onclick="startAll()" data-i18n-title="ui.start_all"><span data-icon="play"></span></button>
+    <button class="ghost icon-btn" id="config-import-btn" onclick="pickConfigImport()" data-i18n-title="ui.import_config" title="导入配置" aria-label="导入配置"><span data-icon="upload"></span></button>
+    <button class="ghost icon-btn" id="config-export-btn" onclick="exportConfig()" data-i18n-title="ui.export_config" title="导出配置" aria-label="导出配置"><span data-icon="download"></span></button>
+    <button class="ghost icon-btn" id="start-all-btn" onclick="startAll()" data-i18n-title="ui.start_all"><span data-icon="play"></span></button>
     <button class="ghost danger icon-btn" onclick="stopAll()" data-i18n-title="ui.stop_all"><span data-icon="stop"></span></button>
     <button class="ghost icon-btn" onclick="reload()" data-i18n-title="ui.reload"><span data-icon="reload"></span></button>
   </header>
@@ -447,7 +449,7 @@
             <span class="pane-title" data-i18n="ui.hosts_title">主机</span>
             <span class="pane-count" id="hostcount"></span>
             <div class="spacer"></div>
-            <button class="ghost icon-btn" onclick="openSSHImport()" data-i18n-title="ui.import_from_ssh"><span data-icon="download"></span></button>
+            <button class="ghost icon-btn" onclick="openSSHImport()" data-i18n-title="ui.import_from_ssh"><span data-icon="upload"></span></button>
             <button class="ghost icon-btn" onclick="openHostForm()" data-i18n-title="ui.new_host"><span data-icon="plus"></span></button>
           </div>
           <div class="search">
@@ -652,6 +654,8 @@
   </div>
   </form>
 </dialog>
+
+<input type="file" id="config-file" accept=".json,application/json" class="hidden" onchange="importConfigFile(this)">
 
 <script src="i18n.js"></script>
 <script>
@@ -1105,6 +1109,107 @@ async function delTunnel(id) {
   if (!confirm(t('ui.delete_tunnel_confirm'))) return;
   try { await api('tunnels/' + encodeURIComponent(id), { method: 'DELETE' }); } catch (e) { alert(e.message); }
   refresh();
+}
+
+/* ---------- 配置文件导入导出 ---------- */
+
+function pickConfigImport() {
+  const input = document.getElementById('config-file');
+  input.value = '';
+  input.click();
+}
+
+async function importConfigFile(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  input.value = '';
+  if (file.size > 10 * 1024 * 1024) {
+    alert(t('ui.config_file_too_large'));
+    return;
+  }
+  const text = await file.text();
+  try { JSON.parse(text); } catch (e) { alert(t('ui.config_json_invalid')); return; }
+
+  let preview;
+  try {
+    preview = await api('config/import/preview', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: text
+    });
+  } catch (e) { alert(e.message); return; }
+
+  if (!confirm(t('ui.import_config_confirm1', preview.hosts, preview.tunnels))) return;
+  if (!confirm(t('ui.import_config_confirm2'))) return;
+
+  try {
+    const res = await api('config/import?confirm=true', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: text
+    });
+    const info = await api('info');
+    document.getElementById('cfgpath').textContent = info.configPath || '';
+    if (info.language) setLang(info.language);
+    if (info.theme) applyTheme(info.theme);
+    applyI18n();
+    await refresh();
+    await loadSettings();
+    alert(t('ui.import_config_done', res.hosts, res.tunnels, res.backupPath || ''));
+  } catch (e) { alert(e.message); }
+}
+
+function suggestedConfigName() {
+  const now = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  return `ssh-tunnel-config-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.json`;
+}
+
+async function fetchConfigExport() {
+  const headers = token ? { 'X-SSH-Tunnel-Token': token } : {};
+  const res = await fetch('/api/config/export', { headers });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || res.statusText);
+  }
+  const blob = await res.blob();
+  const match = (res.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/);
+  return { blob, filename: match ? match[1] : 'ssh-tunnel-config.json' };
+}
+
+async function exportConfig() {
+  // 先弹“另存为”再请求数据，保证还在点击按钮的用户激活时间内；
+  // 用户取消（AbortError）时直接结束，不触发普通下载。
+  if (typeof window.showSaveFilePicker === 'function') {
+    let handle = null;
+    try {
+      handle = await window.showSaveFilePicker({
+        suggestedName: suggestedConfigName(),
+        types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }]
+      });
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+      handle = null;
+    }
+    if (handle) {
+      try {
+        const exported = await fetchConfigExport();
+        const writable = await handle.createWritable();
+        await writable.write(exported.blob);
+        await writable.close();
+      } catch (e) { alert(e.message); }
+      return;
+    }
+  }
+
+  // 不支持系统另存为接口的环境回退为浏览器下载。
+  try {
+    const exported = await fetchConfigExport();
+    const url = URL.createObjectURL(exported.blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = exported.filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (e) { alert(e.message); }
 }
 
 /* ---------- 设置 ---------- */

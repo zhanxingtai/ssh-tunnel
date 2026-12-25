@@ -292,11 +292,14 @@ systemd 由服务管理器启停；cron 与 desktop 方式直接启停后台进�
 | 文件 | 说明 |
 | --- | --- |
 | `config.json` | 配置（不含密码与私钥） |
+| `backups/` | 配置备份（按下方保留策略自动清理） |
 | `secrets.enc` / `secrets.key` | 加密文件兜底时存放的凭据及其密钥 |
 | `ssh-tunnel.log` | 运行日志 |
 | `ssh-tunnel.lock` | 单实例锁（unix） |
 | `daemon.pid` | 后台实例的进程号 |
 | `runtime.json` | 运行实例信息（界面地址、PID） |
+
+备份保留策略：最近 7 个自然日（含今天）的备份全部保留；更早的备份按自然日分组、每天最多保留最新 1 个，并只保留其中最新的 N 个，其中 `N = max(0, 7 - 最近 7 天有备份的自然日数)`。最近 7 天内同一天的多个备份不会因此删除，所以备份文件总数可能超过 7 个。
 
 Windows 对应 `C:\Users\<用户名>\.config\ssh-tunnel\`。
 

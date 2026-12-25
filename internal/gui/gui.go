@@ -534,6 +534,12 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request) {
 	case path == "stop-all" && r.Method == http.MethodPost:
 		s.mgr.StopAll()
 		s.writeJSON(w, map[string]string{"result": "ok"})
+	case path == "config/import/preview" && r.Method == http.MethodPost:
+		s.previewConfigImport(w, r)
+	case path == "config/import" && r.Method == http.MethodPost:
+		s.importConfigFile(w, r)
+	case path == "config/export" && r.Method == http.MethodGet:
+		s.exportConfigFile(w, r)
 	case path == "reload" && r.Method == http.MethodPost:
 		cfg, err := config.Load(s.cfgPath)
 		if err != nil {
@@ -790,25 +796,7 @@ func (s *Server) saveSettings(w http.ResponseWriter, r *http.Request) {
 
 // validateSettings checks the values of the settings.
 func validateSettings(in *config.Settings) error {
-	if in.KeepaliveSeconds < 1 || in.KeepaliveSeconds > 3600 {
-		return i18n.E("err.setting_out_of_range", i18n.T("field.keepalive"), 1, 3600)
-	}
-	if in.ConnectTimeoutSeconds < 1 || in.ConnectTimeoutSeconds > 600 {
-		return i18n.E("err.setting_out_of_range", i18n.T("field.connect_timeout"), 1, 600)
-	}
-	if in.ReconnectDelaySeconds < 1 || in.ReconnectDelaySeconds > 3600 {
-		return i18n.E("err.setting_out_of_range", i18n.T("field.reconnect_delay"), 1, 3600)
-	}
-	if in.MaxReconnectDelaySeconds < 1 || in.MaxReconnectDelaySeconds > 86400 {
-		return i18n.E("err.setting_out_of_range", i18n.T("field.max_reconnect_delay"), 1, 86400)
-	}
-	if err := config.ValidateInterfaceAddr(in.Addr); err != nil {
-		return err
-	}
-	if in.MaxReconnectDelaySeconds < in.ReconnectDelaySeconds {
-		return i18n.E("err.setting_max_too_small", i18n.T("field.max_reconnect_delay"), i18n.T("field.reconnect_delay"))
-	}
-	return nil
+	return config.ValidateSettings(*in)
 }
 
 // connectionSettingsChanged reports whether the settings that only reach a
@@ -916,7 +904,7 @@ func (s *Server) saveHost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := cfg.UpsertHost(h)
-	err := cfg.Save(s.cfgPath)
+	err := cfg.SaveWithBackup(s.cfgPath)
 	s.mu.Unlock()
 	if err != nil {
 		s.writeError(w, http.StatusInternalServerError, err)
@@ -993,7 +981,7 @@ func (s *Server) deleteHost(w http.ResponseWriter, id string) {
 	removed := cfg.RemoveHost(id)
 	var err error
 	if removed {
-		err = cfg.Save(s.cfgPath)
+		err = cfg.SaveWithBackup(s.cfgPath)
 	}
 	s.mu.Unlock()
 	if err != nil {
@@ -1033,7 +1021,7 @@ func (s *Server) saveTunnel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := cfg.UpsertTunnel(t)
-	err := cfg.Save(s.cfgPath)
+	err := cfg.SaveWithBackup(s.cfgPath)
 	s.mu.Unlock()
 	if err != nil {
 		s.writeError(w, http.StatusInternalServerError, err)
@@ -1050,7 +1038,7 @@ func (s *Server) deleteTunnel(w http.ResponseWriter, id string) {
 	removed := cfg.RemoveTunnel(id)
 	var err error
 	if removed {
-		err = cfg.Save(s.cfgPath)
+		err = cfg.SaveWithBackup(s.cfgPath)
 	}
 	s.mu.Unlock()
 	if err != nil {

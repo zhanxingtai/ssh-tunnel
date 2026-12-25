@@ -126,7 +126,7 @@ func (s *Server) importSSHHosts(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	cfg := s.mgr.Config()
 	result := cfg.ImportSSHHosts(selected)
-	err = cfg.Save(s.cfgPath)
+	err = cfg.SaveWithBackup(s.cfgPath)
 	s.mu.Unlock()
 	if err != nil {
 		s.writeError(w, http.StatusInternalServerError, err)

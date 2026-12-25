@@ -314,11 +314,14 @@ All user data lives in `~/.config/ssh-tunnel/`:
 | File | Description |
 | --- | --- |
 | `config.json` | Configuration (without passwords and private keys) |
+| `backups/` | Configuration backups (pruned automatically by the retention policy below) |
 | `secrets.enc` / `secrets.key` | The encrypted credentials and their key, used by the fallback |
 | `ssh-tunnel.log` | Runtime log |
 | `ssh-tunnel.lock` | Single-instance lock (unix) |
 | `daemon.pid` | The process number of the background instance |
 | `runtime.json` | Running instance information (UI address, PID) |
+
+Backup retention: every backup in the last 7 calendar days (including today) is kept. Older backups are grouped by calendar day with at most the newest one kept per day, and only the newest `N` of those daily backups are kept, where `N = max(0, 7 - number of calendar days in the last 7 days that have a backup)`. Multiple backups on one recent day are all kept, so the total number of files can exceed 7.
 
 On Windows this is `C:\Users\<user>\.config\ssh-tunnel\`.
 
