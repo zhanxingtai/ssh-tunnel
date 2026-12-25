@@ -139,6 +139,7 @@ const I18N = {
     'ui.target_default_hint': '地址留空时默认使用 127.0.0.1',
     'ui.gateway_ports_hint': '远端监听地址不是回环地址：SSH 服务端默认只把远端端口绑定到 127.0.0.1，这个地址不会生效。请在服务端的 sshd_config 中设置 GatewayPorts clientspecified 后重启 sshd（设成 yes 则一律绑定到 0.0.0.0，不理会指定的具体地址）。',
     'ui.gateway_ports_confirm': '远端监听地址不是回环地址。只有服务端 sshd_config 设置了 GatewayPorts clientspecified 时它才会生效，否则远端端口只会监听 127.0.0.1（设成 yes 则一律绑定到 0.0.0.0）。仍然保存吗？',
+    'ui.local_port_conflict_confirm': '本地端口 %s 已被其他隧道占用（%s）。创建后后启动的隧道可能因端口冲突无法监听，但不影响你创建该配置。仍要创建吗？',
 
     'ui.ssh_help_title': 'SSH 服务端配置说明',
     'ui.ssh_help_intro': '远端监听地址由 SSH 服务端（sshd）决定是否生效。客户端只是提出请求，端口真正绑在哪个地址上由服务端的 sshd_config 决定，所以最终效果可能与这里填写的地址不同。',
@@ -333,6 +334,7 @@ const I18N = {
     'ui.target_default_hint': 'An empty address means 127.0.0.1',
     'ui.gateway_ports_hint': 'The remote listen address is not a loopback address: the SSH server binds remote ports to 127.0.0.1 by default, so this address does not take effect. Set GatewayPorts clientspecified in the sshd_config of the server and restart sshd (yes always binds to 0.0.0.0 and ignores the address that was asked for).',
     'ui.gateway_ports_confirm': 'The remote listen address is not a loopback address. It only takes effect when the sshd_config of the server sets GatewayPorts clientspecified; otherwise the remote port only listens on 127.0.0.1 (yes always binds to 0.0.0.0). Save anyway?',
+    'ui.local_port_conflict_confirm': 'Local port %s is already used by other tunnels (%s). A tunnel that starts later may fail to listen, but you can still create this configuration. Create it anyway?',
 
     'ui.ssh_help_title': 'How the SSH server binds the port',
     'ui.ssh_help_intro': 'The SSH server (sshd) decides whether the remote listen address takes effect. The client only asks for it; the address the port is really bound to comes from the sshd_config of the server, so the result can differ from what is written here.',

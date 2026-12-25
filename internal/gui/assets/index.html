@@ -1942,6 +1942,19 @@ function openTunnelForm(hostId, tunnelId) {
 
 function closeTunnelForm() { document.getElementById('tunndlg').close(); }
 
+/* localPortConflicts returns tunnels that listen on this machine on the same
+   TCP port. Remote forwards listen on the SSH server and do not occupy a
+   local port. */
+function localPortConflicts(listenAddr, excludeId) {
+  const port = splitAddress(listenAddr).port;
+  if (!port) return [];
+  return tunnels.filter(tunnel =>
+    tunnel.id !== excludeId &&
+    tunnel.type !== 'remote' &&
+    splitAddress(tunnel.listen || '').port === port
+  );
+}
+
 async function saveTunnel() {
   const errEl = document.getElementById('tunnerr');
   errEl.textContent = '';
@@ -1967,12 +1980,20 @@ async function saveTunnel() {
     if (!confirm(t('ui.gateway_ports_confirm'))) return;
   }
   const existing = tunnels.find(x => x.id === document.getElementById('tunndlg').dataset.tunnel);
+  const listenAddr = joinAddress(document.getElementById('t_listen_host').value, document.getElementById('t_listen_port').value);
+  if (type === 'local' && !existing) {
+    const conflicts = localPortConflicts(listenAddr, '');
+    if (conflicts.length) {
+      const names = conflicts.map(x => x.name ? `${x.name} (${x.listen})` : (x.listen || typeLabel(x.type))).join(', ');
+      if (!confirm(t('ui.local_port_conflict_confirm', splitAddress(listenAddr).port, names))) return;
+    }
+  }
   const payload = {
     id: existing ? existing.id : '',
     name: document.getElementById('t_name').value.trim(),
     hostId: document.getElementById('t_host').value,
     type: type,
-    listen: joinAddress(document.getElementById('t_listen_host').value, document.getElementById('t_listen_port').value),
+    listen: listenAddr,
     target: joinAddress(targetHost, targetPort),
     autoStart: document.getElementById('t_autostart').checked
   };
