@@ -438,7 +438,7 @@
         <div class="brand-subline">
           <span class="brand-sub" data-i18n="ui.brand_sub">Tunnel Manager</span>
           <button type="button" class="chip version-tag" id="versiontag" hidden onclick="clickVersionTag()"></button>
-          <a class="chip version-tag" id="officialsite" href="https://zhihuizhanxing.com/" target="_blank" rel="noopener noreferrer" data-i18n="ui.official_site" onclick="return openWebsite(event)">官网</a>
+          <a class="chip version-tag" id="officialsite" href="https://github.com/zhanxingtai/ssh-tunnel" target="_blank" rel="noopener noreferrer" data-i18n="ui.official_site" onclick="return openWebsite(event)">官网</a>
           <span class="summary muted" id="summary"></span>
         </div>
       </div>
@@ -833,7 +833,7 @@ async function openWebsite(event) {
   try {
     await api('open-website', { method: 'POST' });
   } catch (e) {
-    const url = event && event.currentTarget ? event.currentTarget.href : 'https://zhihuizhanxing.com/';
+    const url = event && event.currentTarget ? event.currentTarget.href : 'https://github.com/zhanxingtai/ssh-tunnel';
     window.open(url, '_blank', 'noopener');
   }
   return false;

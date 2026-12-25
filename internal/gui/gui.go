@@ -37,7 +37,7 @@ import (
 var assets embed.FS
 
 const (
-	officialSite = "https://zhihuizhanxing.com/"
+	officialSite = "https://github.com/zhanxingtai/ssh-tunnel"
 )
 
 // Server exposes the configuration over HTTP.
