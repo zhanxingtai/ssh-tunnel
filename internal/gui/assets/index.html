@@ -181,7 +181,8 @@
   main { flex: 1; min-height: 0; padding: 16px 24px 20px; max-width: 1320px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; overflow: hidden; }
   /* 每个页签占满剩下的高度，自己管滚动 */
   #panel-tunnels, #panel-logs, #panel-settings { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  #panel-settings { overflow: auto; }
+  #panel-settings { position: relative; overflow: hidden; }
+  .settings-scroll { flex: 1; min-height: 0; overflow: auto; padding-bottom: 72px; }
   /* 统计挪到了顶栏的副行里 */
   .summary { font-size: 12px; margin: 0; white-space: nowrap; }
   .brand-subline .summary { color: var(--muted); }
@@ -417,8 +418,12 @@
     border-radius: 8px; box-shadow: var(--card-shadow);
   }
   .small { font-size: 12px; margin: 12px 0 0; word-break: break-all; }
-  .settings-foot { display: flex; align-items: center; gap: 12px; }
-  .settings-foot .muted { flex: 1; font-size: 13px; }
+  .settings-foot {
+    position: absolute; right: 32px; bottom: 12px; z-index: 30;
+    display: flex; align-items: center; gap: 10px; max-width: calc(100% - 64px);
+    padding: 0; border: none; background: transparent; box-shadow: none;
+  }
+  .settings-foot .muted { max-width: min(360px, 45vw); font-size: 13px; word-break: break-word; }
   .settings-foot .muted.err { color: var(--err-fg); }
   .settings-foot .muted.ok { color: var(--ok-fg); }
 </style>
@@ -479,7 +484,8 @@
     </section>
 
     <section id="panel-settings" class="hidden">
-      <div class="settings">
+      <div class="settings-scroll">
+        <div class="settings">
         <div class="card">
           <h3 data-i18n="ui.section_interface">界面</h3>
           <div class="grid">
@@ -538,11 +544,11 @@
               <label for="s_autoreconnect" data-i18n="ui.field_auto_reconnect_default">断线后自动重连（新建主机的默认值）</label></div>
           </div>
         </div>
-
-        <div class="settings-foot">
-          <span class="muted" id="s_msg"></span>
-          <button class="primary icon-btn" onclick="saveSettings()" data-i18n-title="ui.save"><span data-icon="check"></span></button>
-        </div>
+      </div>
+      </div>
+      <div class="settings-foot">
+        <span class="muted" id="s_msg"></span>
+        <button class="primary icon-btn" onclick="saveSettings()" data-i18n-title="ui.save"><span data-icon="check"></span></button>
       </div>
     </section>
 
